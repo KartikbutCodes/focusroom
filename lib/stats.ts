@@ -1,0 +1,258 @@
+import type { StudySession, Subject } from "./types";
+
+const DAY_MS = 86_400_000;
+const DELETED_SUBJECT_KEY = "__deleted__";
+const DELETED_SUBJECT_COLOR = "#94a3b8";
+
+const WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+export interface FocusTotals {
+  todayMs: number;
+  weekMs: number;
+  allTimeMs: number;
+}
+
+export interface SubjectStat {
+  key: string;
+  name: string;
+  color: string;
+  totalMs: number;
+  sessionCount: number;
+  isDeleted: boolean;
+}
+
+export interface DailyFocusStat {
+  dateKey: string;
+  weekdayLabel: string;
+  dateLabel: string;
+  totalMs: number;
+  completedCount: number;
+  isToday: boolean;
+}
+
+export interface StreakSummary {
+  currentStreak: number;
+  hasCompletedToday: boolean;
+}
+
+/**
+ * Formats a timestamp as YYYY-MM-DD in the user's local timezone (never UTC).
+ */
+export function toLocalDateKey(timestampMs: number): string {
+  const d = new Date(timestampMs);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function getLocalDayStartMs(timestampMs: number): number {
+  const d = new Date(timestampMs);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+/**
+ * Returns local Monday 00:00:00.000 of the week containing `timestampMs`.
+ */
+export function getLocalWeekStartMs(timestampMs: number): number {
+  const d = new Date(timestampMs);
+  const diffFromMonday = (d.getDay() + 6) % 7;
+  return new Date(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate() - diffFromMonday,
+  ).getTime();
+}
+
+function addLocalDays(dayStartMs: number, deltaDays: number): number {
+  const d = new Date(dayStartMs);
+  // Construct from calendar fields so DST transitions do not shift the local date.
+  return new Date(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate() + deltaDays,
+  ).getTime();
+}
+
+export function computeFocusTotals(
+  sessions: StudySession[],
+  nowMs: number,
+): FocusTotals {
+  const todayStart = getLocalDayStartMs(nowMs);
+  const weekStart = getLocalWeekStartMs(nowMs);
+
+  let todayMs = 0;
+  let weekMs = 0;
+  let allTimeMs = 0;
+
+  for (const session of sessions) {
+    const focused = Math.max(0, session.actualFocusedMs);
+    allTimeMs += focused;
+    if (session.startedAt >= weekStart) {
+      weekMs += focused;
+    }
+    if (session.startedAt >= todayStart) {
+      todayMs += focused;
+    }
+  }
+
+  return { todayMs, weekMs, allTimeMs };
+}
+
+export function computeSubjectBreakdown(
+  sessions: StudySession[],
+  subjects: Subject[],
+): SubjectStat[] {
+  const subjectById = new Map<string, Subject>();
+  for (const subject of subjects) {
+    subjectById.set(subject.id, subject);
+  }
+
+  const buckets = new Map<string, SubjectStat>();
+
+  for (const session of sessions) {
+    const focused = Math.max(0, session.actualFocusedMs);
+    const matched = subjectById.get(session.subjectId);
+    const key = matched ? matched.id : DELETED_SUBJECT_KEY;
+
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.totalMs += focused;
+      existing.sessionCount += 1;
+    } else {
+      buckets.set(key, {
+        key,
+        name: matched ? matched.name : "Deleted subject",
+        color: matched ? matched.color : DELETED_SUBJECT_COLOR,
+        totalMs: focused,
+        sessionCount: 1,
+        isDeleted: !matched,
+      });
+    }
+  }
+
+  return Array.from(buckets.values()).sort((a, b) => b.totalMs - a.totalMs);
+}
+
+export function computeLast7Days(
+  sessions: StudySession[],
+  nowMs: number,
+): DailyFocusStat[] {
+  const todayStart = getLocalDayStartMs(nowMs);
+  const byDay = new Map<string, { totalMs: number; completedCount: number }>();
+
+  for (const session of sessions) {
+    const key = toLocalDateKey(session.startedAt);
+    const prev = byDay.get(key) ?? { totalMs: 0, completedCount: 0 };
+    prev.totalMs += Math.max(0, session.actualFocusedMs);
+    if (session.completed) {
+      prev.completedCount += 1;
+    }
+    byDay.set(key, prev);
+  }
+
+  const days: DailyFocusStat[] = [];
+  for (let offset = -6; offset <= 0; offset++) {
+    const dayStart = addLocalDays(todayStart, offset);
+    const d = new Date(dayStart);
+    const dateKey = toLocalDateKey(dayStart);
+    const entry = byDay.get(dateKey);
+
+    days.push({
+      dateKey,
+      weekdayLabel: offset === 0 ? "Today" : WEEKDAY_NAMES[d.getDay()],
+      dateLabel: `${MONTH_NAMES[d.getMonth()]} ${d.getDate()}`,
+      totalMs: entry?.totalMs ?? 0,
+      completedCount: entry?.completedCount ?? 0,
+      isToday: offset === 0,
+    });
+  }
+
+  return days;
+}
+
+/**
+ * Counts consecutive local days with >= 1 completed session.
+ * If today has no completed session yet, checks starting from yesterday
+ * so an active streak does not break mid-day before the user finishes one.
+ */
+export function computeStreak(
+  sessions: StudySession[],
+  nowMs: number,
+): StreakSummary {
+  const completedDayKeys = new Set<string>();
+  for (const session of sessions) {
+    if (session.completed) {
+      completedDayKeys.add(toLocalDateKey(session.startedAt));
+    }
+  }
+
+  const todayStart = getLocalDayStartMs(nowMs);
+  const todayKey = toLocalDateKey(todayStart);
+  const yesterdayStart = addLocalDays(todayStart, -1);
+  const yesterdayKey = toLocalDateKey(yesterdayStart);
+
+  const hasCompletedToday = completedDayKeys.has(todayKey);
+
+  let cursorMs: number | null = null;
+  if (hasCompletedToday) {
+    cursorMs = todayStart;
+  } else if (completedDayKeys.has(yesterdayKey)) {
+    cursorMs = yesterdayStart;
+  }
+
+  if (cursorMs === null) {
+    return { currentStreak: 0, hasCompletedToday: false };
+  }
+
+  let streak = 0;
+  while (completedDayKeys.has(toLocalDateKey(cursorMs))) {
+    streak += 1;
+    cursorMs = addLocalDays(cursorMs, -1);
+    // Guard against absurdly long loops (> 50 years).
+    if (streak > 20_000 || todayStart - cursorMs > 20_000 * DAY_MS) break;
+  }
+
+  return { currentStreak: streak, hasCompletedToday };
+}
+
+export function formatFocusDuration(ms: number): string {
+  const safeMs = Math.max(0, ms);
+  if (safeMs === 0) return "0m";
+
+  const totalSeconds = Math.round(safeMs / 1000);
+  if (totalSeconds < 60) {
+    return `${totalSeconds}s`;
+  }
+
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  if (hours === 0) {
+    return `${minutes}m`;
+  }
+  return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
+}
+
+export function formatHoursLabel(ms: number): string {
+  const hours = Math.max(0, ms) / 3_600_000;
+  if (hours >= 0.1) {
+    return `${hours.toFixed(1)}h`;
+  }
+  return formatFocusDuration(ms);
+}

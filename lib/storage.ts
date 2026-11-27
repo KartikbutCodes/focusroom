@@ -1,0 +1,400 @@
+import { createInitialTimerState } from "./timer";
+import type {
+  ExamGoal,
+  PersistedTimerState,
+  StudySession,
+  Subject,
+  SubjectNote,
+} from "./types";
+
+/**
+ * Single storage abstraction for Focusroom.
+ * All browser persistence goes through this module so localStorage can be
+ * replaced with an API/database client later without touching UI components.
+ * Uses cached snapshots + listeners so React can subscribe via useSyncExternalStore.
+ */
+const STORAGE_KEYS = {
+  timer: "focusroom:v1:timer",
+  exam: "focusroom:v1:exam",
+  subjects: "focusroom:v1:subjects",
+  selectedSubjectId: "focusroom:v1:selected-subject",
+  sessions: "focusroom:v1:sessions",
+  /** Notes stored as a JSON record keyed by subjectId. */
+  notes: "focusroom:v1:notes",
+} as const;
+
+const DEFAULT_TIMER_SNAPSHOT: PersistedTimerState = createInitialTimerState();
+const EMPTY_SUBJECTS: Subject[] = [];
+const EMPTY_SESSIONS: StudySession[] = [];
+const EMPTY_NOTES: Record<string, SubjectNote> = {};
+
+type Listener = () => void;
+
+const timerListeners = new Set<Listener>();
+const examListeners = new Set<Listener>();
+const subjectsListeners = new Set<Listener>();
+const selectedSubjectListeners = new Set<Listener>();
+const sessionsListeners = new Set<Listener>();
+const notesListeners = new Set<Listener>();
+
+let timerCache: PersistedTimerState | undefined;
+let examCache: ExamGoal | null | undefined;
+let subjectsCache: Subject[] | undefined;
+let selectedSubjectCache: string | null | undefined;
+let sessionsCache: StudySession[] | undefined;
+/** Cache for all notes: a plain object keyed by subjectId. */
+let notesCache: Record<string, SubjectNote> | undefined;
+let storageEventBound = false;
+
+function isBrowser(): boolean {
+  return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
+}
+
+function generateId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function ensureStorageListener(): void {
+  if (!isBrowser() || storageEventBound) return;
+  storageEventBound = true;
+  window.addEventListener("storage", (event) => {
+    if (event.key === STORAGE_KEYS.timer) {
+      timerCache = undefined;
+      timerListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.exam) {
+      examCache = undefined;
+      examListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.subjects) {
+      subjectsCache = undefined;
+      subjectsListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.selectedSubjectId) {
+      selectedSubjectCache = undefined;
+      selectedSubjectListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.sessions) {
+      sessionsCache = undefined;
+      sessionsListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.notes) {
+      notesCache = undefined;
+      notesListeners.forEach((listener) => listener());
+    }
+  });
+}
+
+function readJson<T>(key: string): T | null {
+  if (!isBrowser()) return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+function writeJson<T>(key: string, value: T): void {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota / private browsing errors so the timer keeps working.
+    // Notes-specific write failures surface a thrown error so the editor can
+    // display a user-facing message; see writeNoteContent below.
+  }
+}
+
+function removeKey(key: string): void {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
+function normalizeTimerState(
+  raw: Partial<PersistedTimerState> | null,
+): PersistedTimerState {
+  if (!raw) return DEFAULT_TIMER_SNAPSHOT;
+  // Backfill fields added in Part 2 so Part 1 localStorage entries stay compatible.
+  return {
+    ...DEFAULT_TIMER_SNAPSHOT,
+    ...raw,
+    sessionStartedAt: raw.sessionStartedAt ?? null,
+    sessionPlannedMs: raw.sessionPlannedMs ?? null,
+    accumulatedFocusMs: raw.accumulatedFocusMs ?? 0,
+    activeSubjectId: raw.activeSubjectId ?? null,
+  };
+}
+
+// --- Timer ---
+
+export function subscribeTimer(listener: Listener): () => void {
+  ensureStorageListener();
+  timerListeners.add(listener);
+  return () => {
+    timerListeners.delete(listener);
+  };
+}
+
+export function getTimerSnapshot(): PersistedTimerState {
+  if (timerCache === undefined) {
+    timerCache = normalizeTimerState(
+      readJson<Partial<PersistedTimerState>>(STORAGE_KEYS.timer),
+    );
+  }
+  return timerCache;
+}
+
+export function getServerTimerSnapshot(): PersistedTimerState {
+  return DEFAULT_TIMER_SNAPSHOT;
+}
+
+export function saveTimerState(state: PersistedTimerState): void {
+  timerCache = state;
+  writeJson(STORAGE_KEYS.timer, state);
+  timerListeners.forEach((listener) => listener());
+}
+
+export function clearTimerState(): void {
+  timerCache = DEFAULT_TIMER_SNAPSHOT;
+  removeKey(STORAGE_KEYS.timer);
+  timerListeners.forEach((listener) => listener());
+}
+
+// --- Exam Goal ---
+
+export function subscribeExam(listener: Listener): () => void {
+  ensureStorageListener();
+  examListeners.add(listener);
+  return () => {
+    examListeners.delete(listener);
+  };
+}
+
+export function getExamSnapshot(): ExamGoal | null {
+  if (examCache === undefined) {
+    examCache = readJson<ExamGoal>(STORAGE_KEYS.exam);
+  }
+  return examCache;
+}
+
+export function getServerExamSnapshot(): ExamGoal | null {
+  return null;
+}
+
+export function saveExamGoal(goal: ExamGoal): void {
+  examCache = goal;
+  writeJson(STORAGE_KEYS.exam, goal);
+  examListeners.forEach((listener) => listener());
+}
+
+export function clearExamGoal(): void {
+  examCache = null;
+  removeKey(STORAGE_KEYS.exam);
+  examListeners.forEach((listener) => listener());
+}
+
+// --- Subjects ---
+
+export function subscribeSubjects(listener: Listener): () => void {
+  ensureStorageListener();
+  subjectsListeners.add(listener);
+  return () => {
+    subjectsListeners.delete(listener);
+  };
+}
+
+export function getSubjectsSnapshot(): Subject[] {
+  if (subjectsCache === undefined) {
+    const parsed = readJson<Subject[]>(STORAGE_KEYS.subjects);
+    subjectsCache = Array.isArray(parsed) ? parsed : EMPTY_SUBJECTS;
+  }
+  return subjectsCache;
+}
+
+export function getServerSubjectsSnapshot(): Subject[] {
+  return EMPTY_SUBJECTS;
+}
+
+function saveSubjects(subjects: Subject[]): void {
+  subjectsCache = subjects;
+  writeJson(STORAGE_KEYS.subjects, subjects);
+  subjectsListeners.forEach((listener) => listener());
+}
+
+export function createSubject(name: string, color: string): Subject {
+  const newSubject: Subject = {
+    id: generateId(),
+    name: name.trim(),
+    color,
+    createdAt: Date.now(),
+  };
+  const next = [...getSubjectsSnapshot(), newSubject];
+  saveSubjects(next);
+  setSelectedSubjectId(newSubject.id);
+  return newSubject;
+}
+
+export function updateSubject(
+  id: string,
+  patch: { name?: string; color?: string },
+): void {
+  const next = getSubjectsSnapshot().map((subject) =>
+    subject.id === id
+      ? {
+          ...subject,
+          name: patch.name !== undefined ? patch.name.trim() : subject.name,
+          color: patch.color !== undefined ? patch.color : subject.color,
+        }
+      : subject,
+  );
+  saveSubjects(next);
+}
+
+/**
+ * Deletes a subject without removing past study sessions;
+ * orphaned sessions stay intact and render as "Deleted subject".
+ */
+export function deleteSubject(id: string): void {
+  const remaining = getSubjectsSnapshot().filter((s) => s.id !== id);
+  saveSubjects(remaining);
+  if (getSelectedSubjectSnapshot() === id) {
+    setSelectedSubjectId(remaining[0]?.id ?? null);
+  }
+}
+
+// --- Selected Subject ---
+
+export function subscribeSelectedSubject(listener: Listener): () => void {
+  ensureStorageListener();
+  selectedSubjectListeners.add(listener);
+  return () => {
+    selectedSubjectListeners.delete(listener);
+  };
+}
+
+export function getSelectedSubjectSnapshot(): string | null {
+  if (selectedSubjectCache === undefined) {
+    selectedSubjectCache = readJson<string>(STORAGE_KEYS.selectedSubjectId);
+  }
+  return selectedSubjectCache;
+}
+
+export function getServerSelectedSubjectSnapshot(): string | null {
+  return null;
+}
+
+export function setSelectedSubjectId(id: string | null): void {
+  selectedSubjectCache = id;
+  if (id === null) {
+    removeKey(STORAGE_KEYS.selectedSubjectId);
+  } else {
+    writeJson(STORAGE_KEYS.selectedSubjectId, id);
+  }
+  selectedSubjectListeners.forEach((listener) => listener());
+}
+
+// --- Sessions ---
+
+export function subscribeSessions(listener: Listener): () => void {
+  ensureStorageListener();
+  sessionsListeners.add(listener);
+  return () => {
+    sessionsListeners.delete(listener);
+  };
+}
+
+export function getSessionsSnapshot(): StudySession[] {
+  if (sessionsCache === undefined) {
+    const parsed = readJson<StudySession[]>(STORAGE_KEYS.sessions);
+    sessionsCache = Array.isArray(parsed) ? parsed : EMPTY_SESSIONS;
+  }
+  return sessionsCache;
+}
+
+export function getServerSessionsSnapshot(): StudySession[] {
+  return EMPTY_SESSIONS;
+}
+
+export function appendSessions(
+  inputs: Omit<StudySession, "id">[],
+): StudySession[] {
+  if (inputs.length === 0) return [];
+  const created: StudySession[] = inputs.map((item) => ({
+    ...item,
+    id: generateId(),
+  }));
+  const next = [...getSessionsSnapshot(), ...created];
+  sessionsCache = next;
+  writeJson(STORAGE_KEYS.sessions, next);
+  sessionsListeners.forEach((listener) => listener());
+  return created;
+}
+
+
+// --- Notes ---
+
+export function subscribeNotes(listener: Listener): () => void {
+  ensureStorageListener();
+  notesListeners.add(listener);
+  return () => {
+    notesListeners.delete(listener);
+  };
+}
+
+function getAllNotesRecord(): Record<string, SubjectNote> {
+  if (notesCache === undefined) {
+    const parsed = readJson<Record<string, SubjectNote>>(STORAGE_KEYS.notes);
+    notesCache =
+      parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : EMPTY_NOTES;
+  }
+  return notesCache;
+}
+
+export function getNotesSnapshot(): Record<string, SubjectNote> {
+  return getAllNotesRecord();
+}
+
+export function getServerNotesSnapshot(): Record<string, SubjectNote> {
+  return EMPTY_NOTES;
+}
+
+export function getNoteForSubject(subjectId: string): SubjectNote | null {
+  return getAllNotesRecord()[subjectId] ?? null;
+}
+
+/**
+ * Writes a note for one subject. Throws a StorageFullError if localStorage
+ * is full so the UI can surface a human-readable message instead of silently
+ * losing text.
+ */
+export function writeNoteContent(subjectId: string, content: string): void {
+  if (!isBrowser()) return;
+  const updatedAt = Date.now();
+  const next: Record<string, SubjectNote> = {
+    ...getAllNotesRecord(),
+    [subjectId]: { subjectId, content, updatedAt },
+  };
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.notes, JSON.stringify(next));
+    notesCache = next;
+    notesListeners.forEach((listener) => listener());
+  } catch (err: unknown) {
+    // Rethrow a typed error so NotesEditor can display a warning.
+    throw new StorageFullError(
+      (err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
+
+export class StorageFullError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "StorageFullError";
+  }
+}

@@ -1,0 +1,172 @@
+@import "tailwindcss";
+
+:root {
+  --background: #070b1a;
+  --foreground: #f4f6fb;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+}
+
+@keyframes star-twinkle {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes horizon-drift {
+  0%,
+  100% {
+    transform: translateX(-4%) translateY(0) scale(1);
+    opacity: 0.82;
+  }
+  50% {
+    transform: translateX(4%) translateY(-8px) scale(1.06);
+    opacity: 1;
+  }
+}
+
+.animate-star-twinkle {
+  animation-name: star-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.animate-horizon-drift {
+  animation: horizon-drift 16s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-star-twinkle,
+  .animate-horizon-drift {
+    animation: none;
+  }
+}
+
+/* ── Markdown preview prose styles ──────────────────────────────────────────
+ * Applied to the preview container in NotesEditor.
+ * Uses descendant selectors so the styles are scoped to .prose-notes only.
+ * Tailwind 4 supports arbitrary CSS blocks inside the stylesheet.
+ * -------------------------------------------------------------------------- */
+
+.prose-notes {
+  color: #e2e8f0; /* slate-200 */
+}
+
+.prose-notes h1,
+.prose-notes h2,
+.prose-notes h3,
+.prose-notes h4,
+.prose-notes h5,
+.prose-notes h6 {
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 1.1em;
+  margin-bottom: 0.4em;
+  color: #f8fafc; /* slate-50 */
+}
+
+.prose-notes h1 { font-size: 1.35rem; }
+.prose-notes h2 { font-size: 1.15rem; }
+.prose-notes h3 { font-size: 1rem; }
+.prose-notes h4,
+.prose-notes h5,
+.prose-notes h6 { font-size: 0.9rem; }
+
+.prose-notes p {
+  margin-bottom: 0.75em;
+}
+
+.prose-notes ul {
+  list-style: disc;
+  padding-left: 1.4em;
+  margin-bottom: 0.75em;
+}
+
+.prose-notes ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+  margin-bottom: 0.75em;
+}
+
+.prose-notes li {
+  margin-bottom: 0.2em;
+}
+
+.prose-notes code {
+  background: rgba(99, 102, 241, 0.15); /* indigo tint */
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  border-radius: 0.3em;
+  padding: 0.1em 0.4em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  color: #a5b4fc; /* indigo-300 */
+}
+
+.prose-notes pre {
+  background: rgba(15, 23, 42, 0.8); /* slate-950/80 */
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.6em;
+  padding: 0.8em 1em;
+  overflow-x: auto;
+  margin-bottom: 0.75em;
+}
+
+.prose-notes pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #cbd5e1; /* slate-300 */
+  font-size: 0.82rem;
+}
+
+.prose-notes blockquote {
+  border-left: 3px solid rgba(165, 180, 252, 0.5); /* indigo-300/50 */
+  padding-left: 0.9em;
+  margin-left: 0;
+  margin-bottom: 0.75em;
+  font-style: italic;
+  color: #94a3b8; /* slate-400 */
+}
+
+.prose-notes a {
+  color: #818cf8; /* indigo-400 */
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.prose-notes a:hover {
+  color: #a5b4fc; /* indigo-300 */
+}
+
+.prose-notes del {
+  text-decoration: line-through;
+  color: #64748b; /* slate-500 */
+}
+
+.prose-notes hr {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  margin: 1em 0;
+}
+
+/* Remove top margin from the first element to avoid extra spacing at the top */
+.prose-notes > div > *:first-child {
+  margin-top: 0;
+}
