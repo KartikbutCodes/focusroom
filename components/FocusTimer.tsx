@@ -1,13 +1,24 @@
 "use client";
 
 import { formatClock, getPhaseDurationMs } from "@/lib/timer";
-import type { PersistedTimerState, Subject } from "@/lib/types";
+import { formatFocusDuration } from "@/lib/stats";
+import type {
+  FocusTone,
+  PersistedTimerState,
+  SoundSettings,
+  Subject,
+} from "@/lib/types";
 
 interface FocusTimerProps {
   timer: PersistedTimerState;
   remainingMs: number;
+  now: number;
   selectedSubject: Subject | null;
+  tone: FocusTone;
+  soundSettings: SoundSettings;
   canStartFocus: boolean;
+  onToneChange: (tone: FocusTone) => void;
+  onSoundSettingsChange: (settings: SoundSettings) => void;
   onStart: () => void;
   onPause: () => void;
   onReset: () => void;
@@ -20,8 +31,13 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 export function FocusTimer({
   timer,
   remainingMs,
+  now,
   selectedSubject,
+  tone,
+  soundSettings,
   canStartFocus,
+  onToneChange,
+  onSoundSettingsChange,
   onStart,
   onPause,
   onReset,
@@ -44,6 +60,12 @@ export function FocusTimer({
   const strokeDashoffset = RING_CIRCUMFERENCE * (1 - ratio);
 
   const primaryLabel = isRunning ? "Pause" : isPaused ? "Resume" : "Start";
+  const awayMs =
+    timer.awayMs +
+    (isRunning && timer.awayStartedAt !== null
+      ? Math.max(0, now - timer.awayStartedAt)
+      : 0);
+  const hasDistractionActivity = timer.distractions > 0 || awayMs > 0;
 
   return (
     <section
@@ -51,7 +73,7 @@ export function FocusTimer({
       className="flex w-full max-w-md flex-col items-center rounded-3xl border border-white/12 bg-slate-950/50 px-6 py-8 shadow-2xl backdrop-blur-xl sm:px-10 sm:py-10"
     >
       {/* Phase & subject pills */}
-      <div className="mb-6 flex flex-wrap items-center justify-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
         <span
           className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-medium tracking-wide uppercase ${
             isFocus
@@ -84,6 +106,81 @@ export function FocusTimer({
             {timer.completedFocusCount === 1 ? "cycle" : "cycles"}
           </span>
         )}
+      </div>
+
+      <div className="mb-6 flex w-full flex-wrap items-center justify-center gap-2">
+        {isFocus &&
+          timer.status !== "idle" &&
+          hasDistractionActivity && (
+            <span className="rounded-full border border-amber-200/15 bg-amber-200/8 px-3 py-1 text-[11px] text-amber-100/90">
+              {timer.distractions}{" "}
+              {timer.distractions === 1 ? "distraction" : "distractions"} ·{" "}
+              {formatFocusDuration(awayMs)} away
+            </span>
+          )}
+        <label className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-slate-300">
+          Tone
+          <select
+            aria-label="Distraction message tone"
+            value={tone}
+            onChange={(event) => {
+              const nextTone = event.currentTarget.value;
+              if (
+                nextTone === "gentle" ||
+                nextTone === "strict" ||
+                nextTone === "savage"
+              ) {
+                onToneChange(nextTone);
+              }
+            }}
+            className="bg-transparent font-medium text-white outline-none"
+          >
+            <option className="bg-slate-900" value="gentle">
+              Gentle
+            </option>
+            <option className="bg-slate-900" value="strict">
+              Strict
+            </option>
+            <option className="bg-slate-900" value="savage">
+              Savage
+            </option>
+          </select>
+        </label>
+      </div>
+
+      <div className="mb-6 flex w-full flex-wrap items-center justify-center gap-3">
+        <button
+          type="button"
+          aria-label={soundSettings.muted ? "Unmute sounds" : "Mute sounds"}
+          aria-pressed={soundSettings.muted}
+          onClick={() =>
+            onSoundSettingsChange({
+              ...soundSettings,
+              muted: !soundSettings.muted,
+            })
+          }
+          className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-slate-200 transition-colors hover:bg-white/10"
+        >
+          {soundSettings.muted ? "Muted" : "Sound on"}
+        </button>
+        <label className="inline-flex items-center gap-2 text-[11px] text-slate-300">
+          Volume {Math.round(soundSettings.volume * 100)}%
+          <input
+            aria-label="Sound volume"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={soundSettings.volume}
+            onChange={(event) =>
+              onSoundSettingsChange({
+                ...soundSettings,
+                volume: Number(event.currentTarget.value),
+              })
+            }
+            className="w-24 accent-indigo-300"
+          />
+        </label>
       </div>
 
       {/* Circular countdown dial */}

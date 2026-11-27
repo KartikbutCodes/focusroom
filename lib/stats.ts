@@ -32,6 +32,7 @@ export interface SubjectStat {
   color: string;
   totalMs: number;
   sessionCount: number;
+  averageFocusScore: number | null;
   isDeleted: boolean;
 }
 
@@ -47,6 +48,27 @@ export interface DailyFocusStat {
 export interface StreakSummary {
   currentStreak: number;
   hasCompletedToday: boolean;
+}
+
+export function computeFocusScore(
+  session: Pick<
+    StudySession,
+    "actualFocusedMs" | "distractions" | "awayMs" | "idleMs"
+  >,
+): number | null {
+  if (
+    session.distractions === undefined ||
+    session.awayMs === undefined ||
+    session.idleMs === undefined
+  ) {
+    return null;
+  }
+  const focusedMs = Math.max(0, session.actualFocusedMs);
+  const awayMs = Math.max(0, session.awayMs ?? 0);
+  const idleMs = Math.max(0, session.idleMs ?? 0);
+  const sessionTimeMs = focusedMs + awayMs + idleMs;
+  if (sessionTimeMs === 0) return null;
+  return Math.round((focusedMs / sessionTimeMs) * 100);
 }
 
 /**
@@ -123,11 +145,19 @@ export function computeSubjectBreakdown(
   }
 
   const buckets = new Map<string, SubjectStat>();
+  const scoreTotals = new Map<string, { total: number; count: number }>();
 
   for (const session of sessions) {
     const focused = Math.max(0, session.actualFocusedMs);
     const matched = subjectById.get(session.subjectId);
     const key = matched ? matched.id : DELETED_SUBJECT_KEY;
+    const focusScore = computeFocusScore(session);
+    if (focusScore !== null) {
+      const scoreTotal = scoreTotals.get(key) ?? { total: 0, count: 0 };
+      scoreTotal.total += focusScore;
+      scoreTotal.count += 1;
+      scoreTotals.set(key, scoreTotal);
+    }
 
     const existing = buckets.get(key);
     if (existing) {
@@ -140,9 +170,18 @@ export function computeSubjectBreakdown(
         color: matched ? matched.color : DELETED_SUBJECT_COLOR,
         totalMs: focused,
         sessionCount: 1,
+        averageFocusScore: null,
         isDeleted: !matched,
       });
     }
+  }
+
+  for (const [key, stat] of buckets) {
+    const scoreTotal = scoreTotals.get(key);
+    stat.averageFocusScore =
+      scoreTotal && scoreTotal.count > 0
+        ? Math.round(scoreTotal.total / scoreTotal.count)
+        : null;
   }
 
   return Array.from(buckets.values()).sort((a, b) => b.totalMs - a.totalMs);

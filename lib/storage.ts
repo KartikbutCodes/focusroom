@@ -1,7 +1,9 @@
 import { createInitialTimerState } from "./timer";
 import type {
   ExamGoal,
+  FocusTone,
   PersistedTimerState,
+  SoundSettings,
   StudySession,
   Subject,
   SubjectNote,
@@ -21,8 +23,12 @@ const STORAGE_KEYS = {
   sessions: "focusroom:v1:sessions",
   /** Notes stored as a JSON record keyed by subjectId. */
   notes: "focusroom:v1:notes",
+  tone: "focusroom:v1:tone",
+  soundSettings: "focusroom:v1:sound-settings",
 } as const;
 
+const DEFAULT_TONE: FocusTone = "gentle";
+const DEFAULT_SOUND_SETTINGS: SoundSettings = { muted: false, volume: 0.15 };
 const DEFAULT_TIMER_SNAPSHOT: PersistedTimerState = createInitialTimerState();
 const EMPTY_SUBJECTS: Subject[] = [];
 const EMPTY_SESSIONS: StudySession[] = [];
@@ -36,6 +42,8 @@ const subjectsListeners = new Set<Listener>();
 const selectedSubjectListeners = new Set<Listener>();
 const sessionsListeners = new Set<Listener>();
 const notesListeners = new Set<Listener>();
+const toneListeners = new Set<Listener>();
+const soundSettingsListeners = new Set<Listener>();
 
 let timerCache: PersistedTimerState | undefined;
 let examCache: ExamGoal | null | undefined;
@@ -44,6 +52,8 @@ let selectedSubjectCache: string | null | undefined;
 let sessionsCache: StudySession[] | undefined;
 /** Cache for all notes: a plain object keyed by subjectId. */
 let notesCache: Record<string, SubjectNote> | undefined;
+let toneCache: FocusTone | undefined;
+let soundSettingsCache: SoundSettings | undefined;
 let storageEventBound = false;
 
 function isBrowser(): boolean {
@@ -79,6 +89,12 @@ function ensureStorageListener(): void {
     } else if (event.key === STORAGE_KEYS.notes) {
       notesCache = undefined;
       notesListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.tone) {
+      toneCache = undefined;
+      toneListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.soundSettings) {
+      soundSettingsCache = undefined;
+      soundSettingsListeners.forEach((listener) => listener());
     }
   });
 }
@@ -126,6 +142,11 @@ function normalizeTimerState(
     sessionPlannedMs: raw.sessionPlannedMs ?? null,
     accumulatedFocusMs: raw.accumulatedFocusMs ?? 0,
     activeSubjectId: raw.activeSubjectId ?? null,
+    distractions: raw.distractions ?? 0,
+    awayMs: raw.awayMs ?? 0,
+    idleMs: raw.idleMs ?? 0,
+    awayStartedAt: raw.awayStartedAt ?? null,
+    lastActivityAt: raw.lastActivityAt ?? null,
   };
 }
 
@@ -362,6 +383,82 @@ export function getNotesSnapshot(): Record<string, SubjectNote> {
 
 export function getServerNotesSnapshot(): Record<string, SubjectNote> {
   return EMPTY_NOTES;
+}
+
+// --- Focus Message Tone ---
+
+function isFocusTone(value: unknown): value is FocusTone {
+  return value === "gentle" || value === "strict" || value === "savage";
+}
+
+export function subscribeTone(listener: Listener): () => void {
+  ensureStorageListener();
+  toneListeners.add(listener);
+  return () => {
+    toneListeners.delete(listener);
+  };
+}
+
+export function getToneSnapshot(): FocusTone {
+  if (toneCache === undefined) {
+    const storedTone = readJson<unknown>(STORAGE_KEYS.tone);
+    toneCache = isFocusTone(storedTone) ? storedTone : DEFAULT_TONE;
+  }
+  return toneCache;
+}
+
+export function getServerToneSnapshot(): FocusTone {
+  return DEFAULT_TONE;
+}
+
+export function saveTone(tone: FocusTone): void {
+  toneCache = tone;
+  writeJson(STORAGE_KEYS.tone, tone);
+  toneListeners.forEach((listener) => listener());
+}
+
+// --- Sound Settings ---
+
+function normalizeSoundSettings(
+  value: Partial<SoundSettings> | null,
+): SoundSettings {
+  return {
+    muted:
+      typeof value?.muted === "boolean"
+        ? value.muted
+        : DEFAULT_SOUND_SETTINGS.muted,
+    volume:
+      typeof value?.volume === "number" && Number.isFinite(value.volume)
+        ? Math.min(1, Math.max(0, value.volume))
+        : DEFAULT_SOUND_SETTINGS.volume,
+  };
+}
+
+export function subscribeSoundSettings(listener: Listener): () => void {
+  ensureStorageListener();
+  soundSettingsListeners.add(listener);
+  return () => {
+    soundSettingsListeners.delete(listener);
+  };
+}
+
+export function getSoundSettingsSnapshot(): SoundSettings {
+  if (soundSettingsCache === undefined) {
+    soundSettingsCache = normalizeSoundSettings(
+      readJson<Partial<SoundSettings>>(STORAGE_KEYS.soundSettings),
+    );
+  }
+  return soundSettingsCache;
+}
+
+export function getServerSoundSettingsSnapshot(): SoundSettings {
+  return DEFAULT_SOUND_SETTINGS;
+}
+
+export function saveSoundSettings(settings: SoundSettings): void {
+  soundSettingsCache = normalizeSoundSettings(settings);
+  writeJson(STORAGE_KEYS.soundSettings, soundSettingsCache);
+  soundSettingsListeners.forEach((listener) => listener());
 }
 
 export function getNoteForSubject(subjectId: string): SubjectNote | null {

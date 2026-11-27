@@ -46,9 +46,16 @@ export function SubjectHoursChart({ items }: SubjectHoursChartProps) {
                     ({item.sessionCount})
                   </span>
                 </div>
-                <span className="shrink-0 font-mono text-xs text-slate-200 tabular-nums">
-                  {formatHoursLabel(item.totalMs)}
-                </span>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="text-[11px] text-slate-400">
+                    {item.averageFocusScore === null
+                      ? "No score"
+                      : `Avg ${item.averageFocusScore}% focus`}
+                  </span>
+                  <span className="font-mono text-xs text-slate-200 tabular-nums">
+                    {formatHoursLabel(item.totalMs)}
+                  </span>
+                </div>
               </div>
 
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/8">

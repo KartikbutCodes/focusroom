@@ -5,6 +5,11 @@ import type {
   TimerPhase,
   TimerPresetId,
 } from "./types";
+import {
+  getFocusTrackingMetrics,
+  recordFocusLeave,
+  resetFocusTracking,
+} from "./focus-tracking";
 
 export interface TimerPreset {
   id: TimerPresetId;
@@ -84,6 +89,11 @@ export function createInitialTimerState(
     sessionPlannedMs: null,
     accumulatedFocusMs: 0,
     activeSubjectId: null,
+    distractions: 0,
+    awayMs: 0,
+    idleMs: 0,
+    awayStartedAt: null,
+    lastActivityAt: null,
   };
 }
 
@@ -141,6 +151,11 @@ export function buildInterruptedSession(
     return null;
   }
   const actualFocusedMs = computeActualFocusedMs(state, now);
+  const tracking = getFocusTrackingMetrics(state, now);
+  const focusedMs = Math.max(
+    0,
+    actualFocusedMs - tracking.awayMs - tracking.idleMs,
+  );
   if (actualFocusedMs < 1000) {
     return null;
   }
@@ -157,8 +172,9 @@ export function buildInterruptedSession(
     startedAt: state.sessionStartedAt ?? state.startedAt ?? now,
     endedAt: now,
     plannedMs,
-    actualFocusedMs,
+    actualFocusedMs: focusedMs,
     completed: false,
+    ...tracking,
   };
 }
 
@@ -170,6 +186,7 @@ export function advanceTimerIfElapsed(
   state: PersistedTimerState,
   now: number,
   fallbackSubjectId: string | null = null,
+  isWindowActive = true,
 ): {
   state: PersistedTimerState;
   switchedPhases: number;
@@ -194,7 +211,14 @@ export function advanceTimerIfElapsed(
 
     if (current.phase === "focus") {
       const subjectId = current.activeSubjectId ?? fallbackSubjectId;
-      const actualFocusedMs = current.accumulatedFocusMs + current.durationMs;
+      const tracking = getFocusTrackingMetrics(current, endedAt);
+      const actualFocusedMs = Math.max(
+        0,
+        current.accumulatedFocusMs +
+          current.durationMs -
+          tracking.awayMs -
+          tracking.idleMs,
+      );
       const plannedMs = current.sessionPlannedMs ?? actualFocusedMs;
       if (subjectId) {
         completedSessions.push({
@@ -204,6 +228,7 @@ export function advanceTimerIfElapsed(
           plannedMs,
           actualFocusedMs,
           completed: true,
+          ...tracking,
         });
       }
     }
@@ -232,6 +257,13 @@ export function advanceTimerIfElapsed(
       accumulatedFocusMs: 0,
       activeSubjectId: nextPhase === "focus" ? fallbackSubjectId : null,
     };
+    current = resetFocusTracking(
+      current,
+      nextPhase === "focus" ? endedAt : null,
+    );
+    if (nextPhase === "focus" && !isWindowActive) {
+      current = recordFocusLeave(current, endedAt);
+    }
   }
 
   // If the tab sat closed beyond the catch-up cap, reset cleanly and keep only
@@ -257,6 +289,11 @@ export function advanceTimerIfElapsed(
       sessionPlannedMs: null,
       accumulatedFocusMs: 0,
       activeSubjectId: null,
+      distractions: 0,
+      awayMs: 0,
+      idleMs: 0,
+      awayStartedAt: null,
+      lastActivityAt: null,
     };
     return {
       state: current,

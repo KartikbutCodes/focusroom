@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ExamCountdown } from "@/components/ExamCountdown";
 import { FocusTimer } from "@/components/FocusTimer";
 import { NotesPanel } from "@/components/NotesPanel";
@@ -9,8 +9,25 @@ import { PresetSelector } from "@/components/PresetSelector";
 import { SkyBackground } from "@/components/SkyBackground";
 import { SubjectSelector } from "@/components/SubjectSelector";
 import { computeExamCountdown, computeSkyPalette } from "@/lib/sky";
-import { playPhaseChime } from "@/lib/sound";
-import { formatFocusDuration } from "@/lib/stats";
+import {
+  playBreakStartSound,
+  playFocusStartSound,
+  playPauseSound,
+  playResumeSound,
+  playSessionCompleteSound,
+  playStreakDaySound,
+  playStoppedEarlySound,
+  playWelcomeBackSound,
+  unlockAudioAfterInteraction,
+} from "@/lib/sound";
+import { computeFocusScore, computeStreak, formatFocusDuration } from "@/lib/stats";
+import { DISTRACTION_MESSAGES } from "@/lib/messages";
+import {
+  recordFocusActivity,
+  recordFocusLeave,
+  resetFocusTracking,
+  stopFocusTracking,
+} from "@/lib/focus-tracking";
 import {
   appendSessions,
   clearExamGoal,
@@ -22,15 +39,24 @@ import {
   getServerSelectedSubjectSnapshot,
   getServerSubjectsSnapshot,
   getServerTimerSnapshot,
+  getServerToneSnapshot,
+  getServerSoundSettingsSnapshot,
   getSubjectsSnapshot,
+  getSessionsSnapshot,
+  getSoundSettingsSnapshot,
+  getToneSnapshot,
   getTimerSnapshot,
   saveExamGoal,
   saveTimerState,
+  saveSoundSettings,
+  saveTone,
   setSelectedSubjectId,
   subscribeExam,
   subscribeSelectedSubject,
   subscribeSubjects,
   subscribeTimer,
+  subscribeTone,
+  subscribeSoundSettings,
   updateSubject,
 } from "@/lib/storage";
 import {
@@ -44,12 +70,21 @@ import {
 import type {
   CustomDurations,
   ExamGoal,
+  FocusTone,
   PersistedTimerState,
   StudySession,
   TimerPresetId,
 } from "@/lib/types";
 
 const noopSubscribe = () => () => {};
+
+function formatSessionSummary(session: StudySession): string {
+  const score = computeFocusScore(session) ?? 0;
+  const distractions = session.distractions ?? 0;
+  return `${score}% focused, ${distractions} ${
+    distractions === 1 ? "distraction" : "distractions"
+  }, ${formatFocusDuration(session.awayMs ?? 0)} away`;
+}
 
 export function FocusRoom() {
   const hydrated = useSyncExternalStore(
@@ -81,6 +116,27 @@ export function FocusRoom() {
   // `now` stays null until the first client timer callback so prerender/hydration stays deterministic.
   const [now, setNow] = useState<number | null>(null);
   const [lastSavedNotice, setLastSavedNotice] = useState<string | null>(null);
+  const [focusReturnMessage, setFocusReturnMessage] = useState<string | null>(
+    null,
+  );
+  const wasAwayRef = useRef(false);
+  const lastMessageIndexesRef = useRef<Record<string, number>>({});
+  const tone = useSyncExternalStore(
+    subscribeTone,
+    getToneSnapshot,
+    getServerToneSnapshot,
+  );
+  const soundSettings = useSyncExternalStore(
+    subscribeSoundSettings,
+    getSoundSettingsSnapshot,
+    getServerSoundSettingsSnapshot,
+  );
+  const toneRef = useRef(tone);
+  useEffect(() => {
+    toneRef.current = tone;
+  }, [tone]);
+
+  useEffect(() => unlockAudioAfterInteraction(), []);
   // Controls the notes drawer on narrow screens; on lg+ the panel is always visible.
   const [notesOpen, setNotesOpen] = useState(false);
 
@@ -101,6 +157,38 @@ export function FocusRoom() {
         })
       : selectedSubject;
 
+  function chooseReturnMessage(
+    messageTone: FocusTone,
+    distractions: number,
+    awayMs: number,
+  ): string | null {
+    if (distractions < 1) return null;
+
+    const level = Math.min(distractions, 3) as 1 | 2 | 3;
+    const key = `${messageTone}:${level}`;
+    const variants = DISTRACTION_MESSAGES[messageTone][level];
+    const previousIndex = lastMessageIndexesRef.current[key];
+    const availableIndexes = variants
+      .map((_, index) => index)
+      .filter((index) => index !== previousIndex);
+    const selectedIndex =
+      availableIndexes[Math.floor(Math.random() * availableIndexes.length)];
+    lastMessageIndexesRef.current[key] = selectedIndex;
+
+    return variants[selectedIndex]
+      .replace(/\{count\}/g, String(distractions))
+      .replace(/\{time\}/g, formatFocusDuration(awayMs));
+  }
+
+  useEffect(() => {
+    if (focusReturnMessage === null) return;
+    const timeoutId = window.setTimeout(
+      () => setFocusReturnMessage(null),
+      8_000,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [focusReturnMessage]);
+
   useEffect(() => {
     if (!hydrated) return;
 
@@ -111,11 +199,15 @@ export function FocusRoom() {
       const label = subj?.name ?? "Deleted subject";
       const statusText = last.completed ? "completed" : "stopped";
       setLastSavedNotice(
-        `Saved ${label} · ${formatFocusDuration(last.actualFocusedMs)} (${statusText})`,
+        `Saved ${label} · ${formatFocusDuration(last.actualFocusedMs)} · ${formatSessionSummary(last)} (${statusText})`,
       );
     }
 
-    function syncFromClock(notifyChime: boolean) {
+    function isWindowActive(): boolean {
+      return document.visibilityState === "visible" && document.hasFocus();
+    }
+
+    function syncFromClock(notifyChime: boolean, treatAsAway = false) {
       const currentNow = Date.now();
       setNow(currentNow);
       const latest = getTimerSnapshot();
@@ -127,17 +219,113 @@ export function FocusRoom() {
         null;
 
       const { state, switchedPhases, completedSessions } =
-        advanceTimerIfElapsed(latest, currentNow, fallbackId);
+        advanceTimerIfElapsed(
+          latest,
+          currentNow,
+          fallbackId,
+          isWindowActive() && !treatAsAway,
+        );
 
       if (completedSessions.length > 0) {
+        const streakBefore = computeStreak(
+          getSessionsSnapshot(),
+          currentNow,
+        );
         const saved = appendSessions(completedSessions);
         recordSavedNotice(saved);
+        const streakAfter = computeStreak(
+          getSessionsSnapshot(),
+          currentNow,
+        );
+        playSessionCompleteSound();
+        if (!streakBefore.hasCompletedToday && streakAfter.hasCompletedToday) {
+          playStreakDaySound(0.45);
+        }
       }
       if (switchedPhases > 0) {
         saveTimerState(state);
-        if (notifyChime) {
-          playPhaseChime(state.phase);
+        if (state.awayStartedAt !== null) wasAwayRef.current = true;
+        if (
+          notifyChime &&
+          state.phase === "focus" &&
+          completedSessions.length === 0
+        ) {
+          playFocusStartSound();
         }
+      }
+    }
+
+    let pendingActivityAt: number | null = null;
+    let activityTimeoutId: number | null = null;
+
+    function flushPendingActivity() {
+      if (activityTimeoutId !== null) {
+        window.clearTimeout(activityTimeoutId);
+        activityTimeoutId = null;
+      }
+      if (pendingActivityAt === null) return;
+      const latest = getTimerSnapshot();
+      const next = recordFocusActivity(latest, pendingActivityAt);
+      pendingActivityAt = null;
+      if (next !== latest) saveTimerState(next);
+    }
+
+    function handleReturn() {
+      syncFromClock(false, true);
+      const latest = getTimerSnapshot();
+      const hadAwayInterval =
+        wasAwayRef.current || latest.awayStartedAt !== null;
+      const next = recordFocusActivity(latest, Date.now());
+      if (next !== latest) saveTimerState(next);
+      if (hadAwayInterval) {
+        wasAwayRef.current = false;
+        if (latest.phase === "focus" && latest.status === "running") {
+          setFocusReturnMessage(
+            chooseReturnMessage(
+              toneRef.current,
+              next.distractions,
+              next.awayMs,
+            ),
+          );
+          playWelcomeBackSound(toneRef.current, next.distractions);
+        }
+      }
+      syncFromClock(true);
+    }
+
+    function handleLeave() {
+      flushPendingActivity();
+      const latest = getTimerSnapshot();
+      const next = recordFocusLeave(latest, Date.now());
+      if (next !== latest) {
+        wasAwayRef.current = true;
+        setFocusReturnMessage(null);
+        saveTimerState(next);
+      }
+      syncFromClock(false, true);
+      if (getTimerSnapshot().awayStartedAt !== null) {
+        wasAwayRef.current = true;
+      }
+    }
+
+    function handleUserInput() {
+      const currentTimer = getTimerSnapshot();
+      if (
+        !isWindowActive() ||
+        currentTimer.phase !== "focus" ||
+        currentTimer.status !== "running"
+      ) {
+        return;
+      }
+      if (currentTimer.awayStartedAt !== null) {
+        handleReturn();
+      }
+      pendingActivityAt = Date.now();
+      if (activityTimeoutId === null) {
+        activityTimeoutId = window.setTimeout(
+          flushPendingActivity,
+          750,
+        );
       }
     }
 
@@ -145,21 +333,56 @@ export function FocusRoom() {
     const initialTickId = window.setTimeout(() => syncFromClock(false), 0);
 
     function handleVisibilityChange() {
-      if (document.visibilityState === "visible") {
-        syncFromClock(true);
+      if (document.visibilityState === "hidden") {
+        handleLeave();
+      } else if (isWindowActive()) {
+        handleReturn();
+      } else {
+        syncFromClock(false, true);
       }
     }
 
+    function handleWindowFocus() {
+      if (isWindowActive()) handleReturn();
+    }
+
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("blur", handleLeave);
+    window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener("mousemove", handleUserInput, { passive: true });
+    window.addEventListener("mousedown", handleUserInput, { passive: true });
+    window.addEventListener("wheel", handleUserInput, { passive: true });
+    window.addEventListener("keydown", handleUserInput);
+    window.addEventListener("touchstart", handleUserInput, { passive: true });
+
+    const storedTimer = getTimerSnapshot();
+    if (storedTimer.awayStartedAt !== null) {
+      wasAwayRef.current = true;
+      if (isWindowActive()) handleReturn();
+    } else if (
+      storedTimer.phase === "focus" &&
+      storedTimer.status === "running" &&
+      !isWindowActive()
+    ) {
+      handleLeave();
+    }
 
     // Refresh frequently when timer is running, gently every 30s otherwise for countdown/sky.
     const intervalMs = timer.status === "running" ? 250 : 30_000;
     const intervalId = window.setInterval(() => syncFromClock(true), intervalMs);
 
     return () => {
+      flushPendingActivity();
       window.clearTimeout(initialTickId);
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("blur", handleLeave);
+      window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener("mousemove", handleUserInput);
+      window.removeEventListener("mousedown", handleUserInput);
+      window.removeEventListener("wheel", handleUserInput);
+      window.removeEventListener("keydown", handleUserInput);
+      window.removeEventListener("touchstart", handleUserInput);
     };
   }, [hydrated, timer.status]);
 
@@ -185,17 +408,19 @@ export function FocusRoom() {
   const skyPalette = computeSkyPalette(countdown.progress);
 
   function savePartialFocusIfNeeded(currentNow: number) {
+    const activeTimer = recordFocusActivity(timer, currentNow);
     const partial = buildInterruptedSession(
-      timer,
+      activeTimer,
       currentNow,
       selectedSubjectId,
     );
     if (!partial) return;
     const [saved] = appendSessions([partial]);
     if (!saved) return;
+    playStoppedEarlySound();
     const subj = subjects.find((s) => s.id === saved.subjectId);
     setLastSavedNotice(
-      `Saved ${subj?.name ?? "Deleted subject"} · ${formatFocusDuration(saved.actualFocusedMs)} (stopped)`,
+      `Saved ${subj?.name ?? "Deleted subject"} · ${formatFocusDuration(saved.actualFocusedMs)} · ${formatSessionSummary(saved)} (stopped)`,
     );
   }
 
@@ -206,8 +431,16 @@ export function FocusRoom() {
     const currentNow = Date.now();
     setNow(currentNow);
     setLastSavedNotice(null);
+    setFocusReturnMessage(null);
 
     const isResuming = timer.status === "paused";
+    const trackingState =
+      isResuming && timer.phase === "focus"
+        ? { ...timer, awayStartedAt: null, lastActivityAt: currentNow }
+        : resetFocusTracking(
+            timer,
+            timer.phase === "focus" ? currentNow : null,
+          );
     const fullPhaseMs = getPhaseDurationMs(
       timer.presetId,
       timer.customDurations,
@@ -219,7 +452,7 @@ export function FocusRoom() {
         : fullPhaseMs;
 
     saveTimerState({
-      ...timer,
+      ...trackingState,
       status: "running",
       startedAt: currentNow,
       durationMs: durationToRun,
@@ -241,11 +474,20 @@ export function FocusRoom() {
           ? selectedSubjectId
           : null,
     });
+    if (isResuming) {
+      playResumeSound();
+    } else if (timer.phase === "focus") {
+      playFocusStartSound();
+    } else {
+      playBreakStartSound();
+    }
   }
 
   function handlePause() {
     const currentNow = Date.now();
     setNow(currentNow);
+    const activeTimer = recordFocusActivity(timer, currentNow);
+    const stoppedTimer = stopFocusTracking(activeTimer, currentNow);
     const remaining = computeRemainingMs(timer, currentNow);
     const elapsedSegment =
       timer.startedAt !== null
@@ -253,7 +495,7 @@ export function FocusRoom() {
         : 0;
 
     saveTimerState({
-      ...timer,
+      ...stoppedTimer,
       status: "paused",
       startedAt: null,
       remainingMsWhenPaused: remaining,
@@ -262,11 +504,13 @@ export function FocusRoom() {
           ? timer.accumulatedFocusMs + elapsedSegment
           : 0,
     });
+    playPauseSound();
   }
 
   function handleReset() {
     const currentNow = Date.now();
     setNow(currentNow);
+    setFocusReturnMessage(null);
     savePartialFocusIfNeeded(currentNow);
 
     const freshDuration = getPhaseDurationMs(
@@ -275,7 +519,7 @@ export function FocusRoom() {
       timer.phase,
     );
     saveTimerState({
-      ...timer,
+      ...resetFocusTracking(timer),
       status: "idle",
       startedAt: null,
       durationMs: freshDuration,
@@ -299,7 +543,7 @@ export function FocusRoom() {
       nextPhase,
     );
     saveTimerState({
-      ...timer,
+      ...resetFocusTracking(timer),
       phase: nextPhase,
       status: "idle",
       startedAt: null,
@@ -323,7 +567,7 @@ export function FocusRoom() {
       "focus",
     );
     saveTimerState({
-      ...timer,
+      ...resetFocusTracking(timer),
       presetId,
       phase: "focus",
       status: "idle",
@@ -431,8 +675,13 @@ export function FocusRoom() {
             <FocusTimer
               timer={timer}
               remainingMs={remainingMs}
+              now={effectiveNow}
               selectedSubject={hydrated ? activeSessionSubject : null}
+              tone={tone}
+              soundSettings={soundSettings}
               canStartFocus={hydrated && selectedSubjectId !== null}
+              onToneChange={saveTone}
+              onSoundSettingsChange={saveSoundSettings}
               onStart={handleStart}
               onPause={handlePause}
               onReset={handleReset}
@@ -445,6 +694,15 @@ export function FocusRoom() {
                 className="rounded-full border border-white/12 bg-slate-950/60 px-4 py-1.5 text-xs text-slate-200 backdrop-blur-md"
               >
                 {lastSavedNotice}
+              </p>
+            )}
+
+            {focusReturnMessage !== null && (
+              <p
+                role="status"
+                className="rounded-full border border-emerald-200/15 bg-slate-950/60 px-4 py-1.5 text-xs text-emerald-100 backdrop-blur-md"
+              >
+                {focusReturnMessage}
               </p>
             )}
 

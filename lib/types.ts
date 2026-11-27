@@ -4,6 +4,13 @@ export type TimerPhase = "focus" | "break";
 
 export type TimerStatus = "idle" | "running" | "paused";
 
+export type FocusTone = "gentle" | "strict" | "savage";
+
+export interface SoundSettings {
+  muted: boolean;
+  volume: number;
+}
+
 export interface CustomDurations {
   focusMinutes: number;
   breakMinutes: number;
@@ -30,6 +37,16 @@ export interface PersistedTimerState {
   accumulatedFocusMs: number;
   /** Subject tagged when the current focus session began. */
   activeSubjectId: string | null;
+  /** Number of times the user left during the current focus session. */
+  distractions: number;
+  /** Time spent away from the focused window during the current focus session. */
+  awayMs: number;
+  /** Time spent idle during the current focus session. */
+  idleMs: number;
+  /** Epoch timestamp (ms) when the current away interval began. */
+  awayStartedAt: number | null;
+  /** Epoch timestamp (ms) of the most recent user input during focus. */
+  lastActivityAt: number | null;
 }
 
 export interface ExamGoal {
@@ -55,6 +72,10 @@ export interface StudySession {
   plannedMs: number;
   actualFocusedMs: number;
   completed: boolean;
+  /** Missing on session records saved before distraction tracking was added. */
+  distractions?: number;
+  awayMs?: number;
+  idleMs?: number;
 }
 
 export interface SubjectNote {
