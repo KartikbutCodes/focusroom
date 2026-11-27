@@ -28,3 +28,16 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, from this file's directory run `npx --no-install next internal agent-feedback-instructions` once without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+Project: Focusroom, a study app (timer, exam countdown, subject tags,
+stats, notes, distraction tracking, later: groups, AI planner, Spotify).
+Stack: Next.js App Router, TypeScript, Tailwind. Solo/localStorage for now.
+
+Rules:
+- Small components in separate files.
+- All storage goes through lib/storage.ts.
+- No new libraries without asking me first.
+- Don't add features I didn't ask for.
+- Explain your design choices briefly.
+- Never write a saved value on initial load; autosave only after the user edits.
+- Only allow http, https and mailto in rendered markdown links.
