@@ -239,7 +239,7 @@ export function FocusRoom() {
         );
         playSessionCompleteSound();
         if (!streakBefore.hasCompletedToday && streakAfter.hasCompletedToday) {
-          playStreakDaySound(0.45);
+          playStreakDaySound(450);
         }
       }
       if (switchedPhases > 0) {
@@ -287,7 +287,7 @@ export function FocusRoom() {
               next.awayMs,
             ),
           );
-          playWelcomeBackSound(toneRef.current, next.distractions);
+          void playWelcomeBackSound(toneRef.current, next.distractions);
         }
       }
       syncFromClock(true);

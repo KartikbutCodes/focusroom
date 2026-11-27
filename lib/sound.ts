@@ -9,7 +9,37 @@ interface SoundNote {
   waveform?: OscillatorType;
 }
 
-const SOUND_DEFINITIONS = {
+interface WelcomeBackDefinition {
+  baseFrequency: number;
+  frequencyPerIntensity: number;
+  duration: number;
+  baseGain: number;
+  gainPerIntensity: number;
+  triangleThreshold: number;
+  overtoneThreshold: number;
+  overtoneFrequencyMultiplier: number;
+  overtoneFrequencyPerIntensity: number;
+  overtoneDuration: number;
+  overtoneBaseGain: number;
+  overtoneGainPerIntensity: number;
+  midFrequency: number;
+  midFrequencyPerIntensity: number;
+  midDuration: number;
+  midGain: number;
+}
+
+interface SoundDefinitions {
+  focusStart: readonly SoundNote[];
+  pause: readonly SoundNote[];
+  resume: readonly SoundNote[];
+  breakStart: readonly SoundNote[];
+  sessionComplete: readonly SoundNote[];
+  stoppedEarly: readonly SoundNote[];
+  welcomeBack: WelcomeBackDefinition;
+  streakDay: readonly SoundNote[];
+}
+
+const SOUND_DEFINITIONS: SoundDefinitions = {
   focusStart: [
     { frequency: 523.25, startAt: 0, duration: 0.13, gain: 0.4 },
     { frequency: 659.25, startAt: 0.11, duration: 0.18, gain: 0.42 },
@@ -51,6 +81,10 @@ const SOUND_DEFINITIONS = {
     overtoneDuration: 0.08,
     overtoneBaseGain: 0.12,
     overtoneGainPerIntensity: 0.02,
+    midFrequency: 440,
+    midFrequencyPerIntensity: 16,
+    midDuration: 0.1,
+    midGain: 0.72,
   },
   streakDay: [
     { frequency: 659.25, startAt: 0, duration: 0.17, gain: 0.36 },
@@ -58,19 +92,15 @@ const SOUND_DEFINITIONS = {
     { frequency: 987.77, startAt: 0.25, duration: 0.24, gain: 0.42 },
     { frequency: 1318.51, startAt: 0.4, duration: 0.36, gain: 0.44 },
   ],
-} satisfies Record<
-  string,
-  readonly SoundNote[] | Record<string, number> | object
->;
+};
 
 const MAX_OUTPUT_GAIN = 0.22;
 
 let audioContext: AudioContext | null = null;
 let audioUnlocked = false;
 
-function getAudioContext(): AudioContext | null {
-  if (!audioUnlocked || typeof window === "undefined") return null;
-
+function resumeAudioContextFromGesture(): void {
+  if (typeof window === "undefined") return;
   if (audioContext?.state === "closed") {
     audioContext = null;
   }
@@ -79,12 +109,12 @@ function getAudioContext(): AudioContext | null {
       window.AudioContext ??
       (window as Window & { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext;
-    if (!AudioContextConstructor) return null;
+    if (!AudioContextConstructor) return;
 
     try {
       audioContext = new AudioContextConstructor();
     } catch {
-      return null;
+      return;
     }
   }
 
@@ -92,29 +122,22 @@ function getAudioContext(): AudioContext | null {
     try {
       void audioContext.resume().catch(() => {});
     } catch {
-      return null;
+      return;
     }
   }
-  return audioContext;
 }
 
 export function unlockAudioAfterInteraction(): () => void {
   if (typeof window === "undefined") return () => {};
 
-  let listening = true;
   function unlock() {
-    if (!listening) return;
-    listening = false;
     audioUnlocked = true;
-    getAudioContext();
-    window.removeEventListener("click", unlock, true);
-    window.removeEventListener("keydown", unlock, true);
+    resumeAudioContextFromGesture();
   }
 
   window.addEventListener("click", unlock, true);
   window.addEventListener("keydown", unlock, true);
   return () => {
-    listening = false;
     window.removeEventListener("click", unlock, true);
     window.removeEventListener("keydown", unlock, true);
   };
@@ -122,17 +145,18 @@ export function unlockAudioAfterInteraction(): () => void {
 
 function playNotes(
   notes: readonly SoundNote[],
-  options: { startDelay?: number; intensity?: number } = {},
-): void {
+  intensity = 1,
+): boolean {
   const settings = getSoundSettingsSnapshot();
-  if (settings.muted || settings.volume <= 0) return;
+  if (settings.muted || settings.volume <= 0) return true;
 
-  const context = getAudioContext();
-  if (!context) return;
+  if (!audioUnlocked || audioContext === null || audioContext.state === "closed") {
+    return false;
+  }
+  const context = audioContext;
 
   try {
-    const baseTime = context.currentTime + (options.startDelay ?? 0);
-    const intensity = options.intensity ?? 1;
+    const baseTime = context.currentTime;
 
     for (const note of notes) {
       const oscillator = context.createOscillator();
@@ -156,14 +180,20 @@ function playNotes(
       oscillator.connect(envelope);
       envelope.connect(context.destination);
       oscillator.onended = () => {
-        oscillator.disconnect();
-        envelope.disconnect();
+        try {
+          oscillator.disconnect();
+          envelope.disconnect();
+        } catch {
+          // A disconnected audio node needs no further cleanup.
+        }
       };
       oscillator.start(startAt);
       oscillator.stop(endAt + 0.02);
     }
+    return true;
   } catch {
     // Audio is optional; unsupported or blocked playback should never interrupt the timer.
+    return false;
   }
 }
 
@@ -191,10 +221,36 @@ export function playStoppedEarlySound(): void {
   playNotes(SOUND_DEFINITIONS.stoppedEarly);
 }
 
-export function playWelcomeBackSound(
+export async function playWelcomeBackSound(
   tone: FocusTone,
   distractions: number,
-): void {
+): Promise<void> {
+  const settings = getSoundSettingsSnapshot();
+  if (settings.muted || settings.volume <= 0) return;
+
+  const context = audioContext;
+  if (!audioUnlocked || context === null || context.state === "closed") {
+    console.warn(
+      "Focusroom could not play the welcome-back sound because audio playback is blocked.",
+    );
+    return;
+  }
+
+  try {
+    await context.resume();
+    if (context.state !== "running") {
+      console.warn(
+        "Focusroom could not play the welcome-back sound because audio playback is blocked.",
+      );
+      return;
+    }
+  } catch {
+    console.warn(
+      "Focusroom could not play the welcome-back sound because audio playback is blocked.",
+    );
+    return;
+  }
+
   const definition = SOUND_DEFINITIONS.welcomeBack;
   const toneIntensity = { gentle: 0, strict: 1, savage: 2 }[tone];
   const intensity = Math.min(
@@ -212,6 +268,15 @@ export function playWelcomeBackSound(
       waveform:
         intensity >= definition.triangleThreshold ? "triangle" : "sine",
     },
+    {
+      frequency:
+        definition.midFrequency +
+        definition.midFrequencyPerIntensity * intensity,
+      startAt: 0.012,
+      duration: definition.midDuration,
+      gain: definition.midGain,
+      waveform: "triangle",
+    },
   ];
 
   if (intensity >= definition.overtoneThreshold) {
@@ -227,11 +292,22 @@ export function playWelcomeBackSound(
       waveform: "triangle",
     });
   }
-  playNotes(notes);
+  if (!playNotes(notes)) {
+    console.warn(
+      "Focusroom could not play the welcome-back sound because audio playback is blocked.",
+    );
+  }
 }
 
-export function playStreakDaySound(startDelay = 0): void {
-  playNotes(SOUND_DEFINITIONS.streakDay, { startDelay });
+export function playStreakDaySound(delayMs = 0): void {
+  if (delayMs <= 0 || typeof window === "undefined") {
+    playNotes(SOUND_DEFINITIONS.streakDay);
+    return;
+  }
+  window.setTimeout(
+    () => playNotes(SOUND_DEFINITIONS.streakDay),
+    delayMs,
+  );
 }
 
 export function playPhaseChime(nextPhase: "focus" | "break"): void {
