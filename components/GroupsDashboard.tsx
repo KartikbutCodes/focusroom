@@ -1,0 +1,274 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { AccountMenu } from "@/components/AccountMenu";
+import { SkyBackground } from "@/components/SkyBackground";
+import { useAuth } from "@/components/AuthProvider";
+import {
+  createStudyGroup,
+  groupErrorMessage,
+  joinStudyGroup,
+  leaveStudyGroup,
+  listGroupMembers,
+  listStudyGroups,
+  type GroupMember,
+  type StudyGroup,
+} from "@/lib/groups";
+import {
+  getActiveGroupSnapshot,
+  getServerActiveGroupSnapshot,
+  setActiveGroupId,
+  subscribeActiveGroup,
+} from "@/lib/storage";
+import { computeSkyPalette } from "@/lib/sky";
+import { useSyncExternalStore } from "react";
+
+export function GroupsDashboard({ groupId }: { groupId?: string }) {
+  const { user, configured, loading } = useAuth();
+  const activeGroupId = useSyncExternalStore(
+    subscribeActiveGroup,
+    getActiveGroupSnapshot,
+    getServerActiveGroupSnapshot,
+  );
+  const [groups, setGroups] = useState<StudyGroup[]>([]);
+  const [members, setMembers] = useState<GroupMember[]>([]);
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copyMessage, setCopyMessage] = useState<string | null>(null);
+  const selectedId = groupId ?? activeGroupId;
+  const selected = groups.find((group) => group.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    let active = true;
+    void listStudyGroups()
+      .then((nextGroups) => {
+        if (!active) return;
+        setGroups(nextGroups);
+        if (!groupId && !activeGroupId && nextGroups[0]) {
+          setActiveGroupId(nextGroups[0].id);
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(groupErrorMessage(requestError));
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, groupId, activeGroupId]);
+
+  useEffect(() => {
+    if (!selected) {
+      return;
+    }
+    let active = true;
+    void listGroupMembers(selected.id)
+      .then((nextMembers) => {
+        if (active) setMembers(nextMembers);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(groupErrorMessage(requestError));
+      });
+    return () => {
+      active = false;
+    };
+  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleCreate() {
+    if (!name.trim()) {
+      setError("Enter a group name.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const id = await createStudyGroup(name.trim());
+      setActiveGroupId(id);
+      setName("");
+      const nextGroups = await listStudyGroups();
+      setGroups(nextGroups);
+    } catch (requestError: unknown) {
+      setError(groupErrorMessage(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleJoin() {
+    if (!code.trim()) {
+      setError("Enter an invite code.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const id = await joinStudyGroup(code.trim());
+      setActiveGroupId(id);
+      setCode("");
+      setGroups(await listStudyGroups());
+    } catch (requestError: unknown) {
+      setError(groupErrorMessage(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLeave() {
+    if (!selected) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await leaveStudyGroup(selected.id);
+      const remaining = groups.filter((group) => group.id !== selected.id);
+      setGroups(remaining);
+      setActiveGroupId(remaining[0]?.id ?? null);
+    } catch (requestError: unknown) {
+      setError(groupErrorMessage(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyInviteCode() {
+    if (!selected) return;
+    try {
+      await navigator.clipboard.writeText(selected.invite_code);
+      setCopyMessage("Invite code copied.");
+    } catch {
+      setCopyMessage("Couldn't copy automatically. Select the code to copy it.");
+    }
+  }
+
+  return (
+    <>
+      <SkyBackground palette={computeSkyPalette(0.35)} />
+      <main className="relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
+        <header className="mx-auto flex max-w-5xl items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-indigo-300 shadow-[0_0_12px_rgba(165,180,252,0.8)]" />
+            <h1 className="text-lg font-semibold text-white">Focusroom</h1>
+          </Link>
+          <nav className="flex items-center gap-2">
+            <Link href="/" className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs text-slate-100">Timer</Link>
+            <AccountMenu />
+          </nav>
+        </header>
+
+        <div className="mx-auto mt-8 max-w-5xl">
+          <h2 className="text-2xl font-semibold text-white">Study groups</h2>
+          {loading ? (
+            <p role="status" className="mt-6 text-sm text-slate-300">Checking account…</p>
+          ) : !configured ? (
+            <p className="mt-6 rounded-2xl border border-amber-200/15 bg-slate-950/60 p-5 text-sm text-amber-100">
+              Groups need Supabase configuration. Your solo timer is unaffected.
+            </p>
+          ) : !user ? (
+            <div className="mt-6 rounded-2xl border border-white/12 bg-slate-950/60 p-6">
+              <p className="text-sm text-slate-200">Log in or create an account to create or join a study group.</p>
+              <p className="mt-2 text-xs text-slate-400">You can keep using the timer in solo mode.</p>
+            </div>
+          ) : (
+            <div className="mt-6 grid gap-5 lg:grid-cols-[260px_1fr]">
+              <aside className="space-y-3">
+                <div className="rounded-2xl border border-white/12 bg-slate-950/60 p-4 backdrop-blur-md">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Your groups</h3>
+                  {groups.length === 0 ? (
+                    <p className="mt-3 text-sm text-slate-300">No groups yet.</p>
+                  ) : (
+                    <div className="mt-3 space-y-2">
+                      {groups.map((group) => (
+                        <Link
+                          key={group.id}
+                          href={`/groups/${group.id}`}
+                          onClick={() => setActiveGroupId(group.id)}
+                          className={`block rounded-xl px-3 py-2 text-sm transition ${
+                            selected?.id === group.id
+                              ? "bg-indigo-400/20 text-indigo-100"
+                              : "text-slate-200 hover:bg-white/8"
+                          }`}
+                        >
+                          {group.name}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void handleCreate();
+                  }}
+                  className="rounded-2xl border border-white/12 bg-slate-950/60 p-4 backdrop-blur-md"
+                >
+                  <label className="block text-xs text-slate-300">
+                    Create a group
+                    <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Study room" className="mt-2 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white" />
+                  </label>
+                  <button disabled={busy} className="mt-3 w-full rounded-lg bg-indigo-400/20 px-3 py-2 text-xs font-medium text-indigo-100 disabled:opacity-50">Create</button>
+                </form>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void handleJoin();
+                  }}
+                  className="rounded-2xl border border-white/12 bg-slate-950/60 p-4 backdrop-blur-md"
+                >
+                  <label className="block text-xs text-slate-300">
+                    Join with code
+                    <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Invite code" className="mt-2 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm uppercase text-white" />
+                  </label>
+                  <button disabled={busy} className="mt-3 w-full rounded-lg border border-white/12 px-3 py-2 text-xs text-slate-100 disabled:opacity-50">Join</button>
+                </form>
+              </aside>
+
+              <section className="min-h-72 rounded-2xl border border-white/12 bg-slate-950/60 p-5 backdrop-blur-md sm:p-6">
+                {!selected ? (
+                  <div>
+                    <h3 className="text-lg font-semibold text-white">Select or create a group</h3>
+                    <p className="mt-2 text-sm text-slate-300">Create a private study room or join a friend&apos;s room with an invite code.</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div>
+                        <h3 className="text-xl font-semibold text-white">{selected.name}</h3>
+                        <button type="button" onClick={() => void copyInviteCode()} className="mt-2 rounded-lg border border-white/12 px-3 py-1.5 text-xs text-slate-200">
+                          Invite: <strong>{selected.invite_code}</strong> · Copy
+                        </button>
+                        {copyMessage && <p role="status" className="mt-2 text-xs text-emerald-200">{copyMessage}</p>}
+                      </div>
+                      <button type="button" disabled={busy} onClick={() => void handleLeave()} className="rounded-lg border border-rose-200/20 px-3 py-1.5 text-xs text-rose-200 disabled:opacity-50">
+                        Leave group
+                      </button>
+                    </div>
+                    <div className="mt-6">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Members</h4>
+                      {members.length === 0 ? (
+                        <p className="mt-3 text-sm text-slate-300">No members found.</p>
+                      ) : (
+                        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                          {members.map((member) => (
+                            <li key={member.user_id} className="rounded-xl border border-white/8 bg-white/5 px-3 py-2.5">
+                              <p className="text-sm font-medium text-slate-100">{member.nickname}</p>
+                              <p className="mt-1 text-xs text-slate-400">Offline · joined {new Date(member.joined_at).toLocaleDateString()}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+            </div>
+          )}
+          {error && <p role="alert" className="mt-5 rounded-xl border border-rose-200/15 bg-slate-950/70 px-4 py-3 text-sm text-rose-200">{error}</p>}
+        </div>
+      </main>
+    </>
+  );
+}

@@ -1,0 +1,133 @@
+"use client";
+
+import { getSupabaseBrowserClient } from "@/lib/supabase";
+
+export interface StudyGroup {
+  id: string;
+  name: string;
+  invite_code: string;
+  owner_id: string;
+}
+
+export interface GroupMember {
+  user_id: string;
+  joined_at: string;
+  nickname: string;
+}
+
+export function groupErrorMessage(error: unknown): string {
+  const message =
+    error instanceof Error ? error.message : String(error ?? "Unknown error");
+  const lower = message.toLowerCase();
+  if (
+    lower.includes("invalid invite code") ||
+    lower.includes("invite code")
+  ) {
+    return "That invite code is invalid.";
+  }
+  if (
+    lower.includes("fetch") ||
+    lower.includes("network") ||
+    lower.includes("failed to fetch")
+  ) {
+    return "Can't reach Supabase right now. Try again when you're connected.";
+  }
+  return message || "The group request failed. Please try again.";
+}
+
+export async function createStudyGroup(name: string): Promise<string> {
+  const client = getSupabaseBrowserClient();
+  if (!client) throw new Error("Supabase is not configured.");
+  const { data, error } = await client.rpc("create_group", {
+    group_name: name,
+  });
+  if (error) throw error;
+  if (typeof data !== "string") throw new Error("Group creation returned no ID.");
+  return data;
+}
+
+export async function joinStudyGroup(code: string): Promise<string> {
+  const client = getSupabaseBrowserClient();
+  if (!client) throw new Error("Supabase is not configured.");
+  const { data, error } = await client.rpc("join_group", {
+    code: code.trim(),
+  });
+  if (error) throw error;
+  if (typeof data !== "string") throw new Error("Joining returned no group ID.");
+  return data;
+}
+
+export async function listStudyGroups(): Promise<StudyGroup[]> {
+  const client = getSupabaseBrowserClient();
+  if (!client) return [];
+  const { data, error } = await client
+    .from("group_members")
+    .select("groups(id,name,invite_code,owner_id)")
+    .order("joined_at", { ascending: false });
+  if (error) throw error;
+
+  const groups: StudyGroup[] = [];
+  const seen = new Set<string>();
+  for (const row of data ?? []) {
+    const group = Array.isArray(row.groups) ? row.groups[0] : row.groups;
+    if (group && typeof group.id === "string" && !seen.has(group.id)) {
+      seen.add(group.id);
+      groups.push(group as StudyGroup);
+    }
+  }
+  return groups;
+}
+
+export async function getStudyGroup(id: string): Promise<StudyGroup | null> {
+  const client = getSupabaseBrowserClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from("groups")
+    .select("id,name,invite_code,owner_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as StudyGroup | null) ?? null;
+}
+
+export async function listGroupMembers(
+  groupId: string,
+): Promise<GroupMember[]> {
+  const client = getSupabaseBrowserClient();
+  if (!client) return [];
+  const { data, error } = await client
+    .from("group_members")
+    .select("user_id,joined_at,profiles(nickname)")
+    .eq("group_id", groupId)
+    .order("joined_at", { ascending: true });
+  if (error) throw error;
+
+  return (data ?? []).map((row) => {
+    const profile = Array.isArray(row.profiles)
+      ? row.profiles[0]
+      : row.profiles;
+    return {
+      user_id: row.user_id,
+      joined_at: row.joined_at,
+      nickname:
+        typeof profile?.nickname === "string" && profile.nickname.trim()
+          ? profile.nickname
+          : "Member",
+    };
+  });
+}
+
+export async function leaveStudyGroup(groupId: string): Promise<void> {
+  const client = getSupabaseBrowserClient();
+  if (!client) throw new Error("Supabase is not configured.");
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  if (!user) throw new Error("Sign in to leave this group.");
+  const { error } = await client
+    .from("group_members")
+    .delete()
+    .eq("group_id", groupId)
+    .eq("user_id", user.id);
+  if (error) throw error;
+}
