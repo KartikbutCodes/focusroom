@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AccountMenu } from "@/components/AccountMenu";
 import { ExamCountdown } from "@/components/ExamCountdown";
 import { FocusTimer } from "@/components/FocusTimer";
 import { NotesPanel } from "@/components/NotesPanel";
@@ -641,6 +642,13 @@ export function FocusRoom() {
             >
               Stats
             </Link>
+            <Link
+              href="/groups"
+              className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
+            >
+              Groups
+            </Link>
+            <AccountMenu />
           </nav>
         </header>
 

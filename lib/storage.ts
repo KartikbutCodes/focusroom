@@ -25,6 +25,7 @@ const STORAGE_KEYS = {
   notes: "focusroom:v1:notes",
   tone: "focusroom:v1:tone",
   soundSettings: "focusroom:v1:sound-settings",
+  activeGroupId: "focusroom:v1:active-group",
 } as const;
 
 const DEFAULT_TONE: FocusTone = "gentle";
@@ -44,6 +45,7 @@ const sessionsListeners = new Set<Listener>();
 const notesListeners = new Set<Listener>();
 const toneListeners = new Set<Listener>();
 const soundSettingsListeners = new Set<Listener>();
+const activeGroupListeners = new Set<Listener>();
 
 let timerCache: PersistedTimerState | undefined;
 let examCache: ExamGoal | null | undefined;
@@ -54,6 +56,7 @@ let sessionsCache: StudySession[] | undefined;
 let notesCache: Record<string, SubjectNote> | undefined;
 let toneCache: FocusTone | undefined;
 let soundSettingsCache: SoundSettings | undefined;
+let activeGroupCache: string | null | undefined;
 let storageEventBound = false;
 
 function isBrowser(): boolean {
@@ -95,6 +98,9 @@ function ensureStorageListener(): void {
     } else if (event.key === STORAGE_KEYS.soundSettings) {
       soundSettingsCache = undefined;
       soundSettingsListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.activeGroupId) {
+      activeGroupCache = undefined;
+      activeGroupListeners.forEach((listener) => listener());
     }
   });
 }
@@ -459,6 +465,37 @@ export function saveSoundSettings(settings: SoundSettings): void {
   soundSettingsCache = normalizeSoundSettings(settings);
   writeJson(STORAGE_KEYS.soundSettings, soundSettingsCache);
   soundSettingsListeners.forEach((listener) => listener());
+}
+
+// --- Active Group ---
+
+export function subscribeActiveGroup(listener: Listener): () => void {
+  ensureStorageListener();
+  activeGroupListeners.add(listener);
+  return () => {
+    activeGroupListeners.delete(listener);
+  };
+}
+
+export function getActiveGroupSnapshot(): string | null {
+  if (activeGroupCache === undefined) {
+    activeGroupCache = readJson<string>(STORAGE_KEYS.activeGroupId);
+  }
+  return activeGroupCache;
+}
+
+export function getServerActiveGroupSnapshot(): string | null {
+  return null;
+}
+
+export function setActiveGroupId(id: string | null): void {
+  activeGroupCache = id;
+  if (id === null) {
+    removeKey(STORAGE_KEYS.activeGroupId);
+  } else {
+    writeJson(STORAGE_KEYS.activeGroupId, id);
+  }
+  activeGroupListeners.forEach((listener) => listener());
 }
 
 export function getNoteForSubject(subjectId: string): SubjectNote | null {
