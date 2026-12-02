@@ -16,8 +16,27 @@ export interface GroupMember {
 }
 
 export function groupErrorMessage(error: unknown): string {
+  const errorRecord =
+    typeof error === "object" && error !== null
+      ? (error as Record<string, unknown>)
+      : null;
   const message =
-    error instanceof Error ? error.message : String(error ?? "Unknown error");
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : typeof errorRecord?.message === "string"
+          ? errorRecord.message
+          : typeof errorRecord?.error_description === "string"
+            ? errorRecord.error_description
+            : "";
+  const details =
+    typeof errorRecord?.details === "string" ? errorRecord.details : "";
+  const hint = typeof errorRecord?.hint === "string" ? errorRecord.hint : "";
+  const code = typeof errorRecord?.code === "string" ? errorRecord.code : "";
+  const description = [message, details, hint && `Hint: ${hint}`]
+    .filter(Boolean)
+    .join(" ");
   const lower = message.toLowerCase();
   if (
     lower.includes("invalid invite code") ||
@@ -32,7 +51,12 @@ export function groupErrorMessage(error: unknown): string {
   ) {
     return "Can't reach Supabase right now. Try again when you're connected.";
   }
-  return message || "The group request failed. Please try again.";
+  if (description) return description;
+  if (code) return `The group request failed (${code}).`;
+  if (error !== null && error !== undefined && typeof error !== "object") {
+    return String(error);
+  }
+  return "The group request failed. Please try again.";
 }
 
 export async function createStudyGroup(name: string): Promise<string> {

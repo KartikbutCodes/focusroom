@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { SkyBackground } from "@/components/SkyBackground";
@@ -25,6 +26,7 @@ import { computeSkyPalette } from "@/lib/sky";
 import { useSyncExternalStore } from "react";
 
 export function GroupsDashboard({ groupId }: { groupId?: string }) {
+  const router = useRouter();
   const { user, configured, loading } = useAuth();
   const activeGroupId = useSyncExternalStore(
     subscribeActiveGroup,
@@ -92,6 +94,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
       setName("");
       const nextGroups = await listStudyGroups();
       setGroups(nextGroups);
+      router.push(`/groups/${id}`);
     } catch (requestError: unknown) {
       setError(groupErrorMessage(requestError));
     } finally {
@@ -111,6 +114,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
       setActiveGroupId(id);
       setCode("");
       setGroups(await listStudyGroups());
+      router.push(`/groups/${id}`);
     } catch (requestError: unknown) {
       setError(groupErrorMessage(requestError));
     } finally {
