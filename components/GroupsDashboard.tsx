@@ -19,8 +19,11 @@ import {
 } from "@/lib/groups";
 import {
   getActiveGroupSnapshot,
+  getSelectedSubjectSnapshot,
   getServerActiveGroupSnapshot,
+  getTimerSnapshot,
   setActiveGroupId,
+  startJoinedGroupSession,
   subscribeActiveGroup,
 } from "@/lib/storage";
 import { computeSkyPalette } from "@/lib/sky";
@@ -29,6 +32,7 @@ import {
   formatPhaseElapsed,
   type GroupPresenceStatus,
 } from "@/lib/presence";
+import { createJoinedFocusState } from "@/lib/timer";
 import { useSyncExternalStore } from "react";
 import {
   getServerShareSubjectWithGroupSnapshot,
@@ -46,8 +50,13 @@ function presenceLabel(status: GroupPresenceStatus): string {
 export function GroupsDashboard({ groupId }: { groupId?: string }) {
   const router = useRouter();
   const { user, configured, loading } = useAuth();
-  const { presenceByUserId, lastSeenByUserId, connection, error: presenceError } =
-    useGroupPresence();
+  const {
+    presenceByUserId,
+    lastSeenByUserId,
+    connection,
+    clockOffsetMs,
+    error: presenceError,
+  } = useGroupPresence();
   const shareSubject = useSyncExternalStore(
     subscribeShareSubjectWithGroup,
     getShareSubjectWithGroupSnapshot,
@@ -66,6 +75,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
   const [now, setNow] = useState(0);
+  const [joiningUserId, setJoiningUserId] = useState<string | null>(null);
   const selectedId = groupId ?? activeGroupId;
   const selected = groups.find((group) => group.id === selectedId) ?? null;
 
@@ -166,6 +176,51 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
       setError(groupErrorMessage(requestError));
     } finally {
       setBusy(false);
+    }
+  }
+
+  function handleJoinSession(member: GroupMember) {
+    const shared = presenceByUserId[member.user_id];
+    if (
+      !selected ||
+      !user ||
+      member.user_id === user.id ||
+      !shared ||
+      shared.status !== "focusing" ||
+      shared.phaseStartedAt === null ||
+      shared.timeBase !== "server" ||
+      clockOffsetMs === null
+    ) {
+      setError("This focus session isn't ready to join. Try again shortly.");
+      return;
+    }
+
+    setJoiningUserId(member.user_id);
+    setError(null);
+    try {
+      const localStartedAt = shared.phaseStartedAt - clockOffsetMs;
+      const remainingMs = localStartedAt + shared.phaseDurationMs - Date.now();
+      if (remainingMs <= 1000) {
+        setError("This focus session is nearly finished. Wait for the next one.");
+        return;
+      }
+
+      const joinedTimer = createJoinedFocusState(
+        getTimerSnapshot(),
+        localStartedAt,
+        shared.phaseDurationMs,
+        getSelectedSubjectSnapshot(),
+      );
+      if (!joinedTimer) {
+        setError("This focus session has an unsupported duration.");
+        return;
+      }
+
+      setActiveGroupId(selected.id);
+      startJoinedGroupSession(selected.id, member.nickname, joinedTimer);
+      router.push("/");
+    } finally {
+      setJoiningUserId(null);
     }
   }
 
@@ -272,6 +327,12 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
                         <h3 className="text-xl font-semibold text-white">{selected.name}</h3>
+                        <Link
+                          href={`/groups/${selected.id}/stats`}
+                          className="mt-2 inline-flex rounded-lg border border-white/12 px-3 py-1.5 text-xs text-slate-200 transition hover:bg-white/8"
+                        >
+                          Group stats
+                        </Link>
                         <button type="button" onClick={() => void copyInviteCode()} className="mt-2 rounded-lg border border-white/12 px-3 py-1.5 text-xs text-slate-200">
                           Invite: <strong>{selected.invite_code}</strong> · Copy
                         </button>
@@ -363,6 +424,39 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                                       : `Last seen unavailable · joined ${new Date(member.joined_at).toLocaleDateString()}`}
                                   </p>
                                 )}
+                                {live?.status === "focusing" &&
+                                  user &&
+                                  member.user_id !== user.id && (
+                                    <div className="mt-2 flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        disabled={
+                                          joiningUserId !== null ||
+                                          connection !== "connected" ||
+                                          clockOffsetMs === null ||
+                                          live.phaseStartedAt === null ||
+                                          (live.phaseStartedAt !== null &&
+                                            live.phaseStartedAt +
+                                              live.phaseDurationMs -
+                                              (now - clockOffsetMs) <=
+                                              1000)
+                                        }
+                                        onClick={() =>
+                                          handleJoinSession(member)
+                                        }
+                                        className="rounded-full border border-indigo-200/20 bg-indigo-300/10 px-3 py-1 text-[11px] font-medium text-indigo-100 disabled:cursor-not-allowed disabled:opacity-45"
+                                      >
+                                        {joiningUserId === member.user_id
+                                          ? "Joining…"
+                                          : "Join"}
+                                      </button>
+                                      {clockOffsetMs === null && (
+                                        <span className="text-[11px] text-slate-400">
+                                          Syncing clock…
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
                               </li>
                             );
                           })}

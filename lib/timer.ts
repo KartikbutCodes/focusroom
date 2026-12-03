@@ -97,6 +97,46 @@ export function createInitialTimerState(
   };
 }
 
+export function createJoinedFocusState(
+  current: PersistedTimerState,
+  startedAt: number,
+  durationMs: number,
+  activeSubjectId: string | null,
+): PersistedTimerState | null {
+  const durationMinutes = Math.round(durationMs / 60_000);
+  if (
+    !Number.isFinite(startedAt) ||
+    !Number.isFinite(durationMs) ||
+    durationMinutes < 1 ||
+    durationMinutes > 180 ||
+    Math.abs(durationMs - durationMinutes * 60_000) > 1000
+  ) {
+    return null;
+  }
+
+  const customDurations = {
+    ...current.customDurations,
+    focusMinutes: durationMinutes,
+  };
+  return {
+    ...resetFocusTracking(current, Date.now()),
+    presetId: "custom",
+    customDurations,
+    phase: "focus",
+    status: "running",
+    startedAt,
+    durationMs,
+    remainingMsWhenPaused: null,
+    completedFocusCount: 0,
+    sessionStartedAt: startedAt,
+    sessionPlannedMs: durationMs,
+    accumulatedFocusMs: 0,
+    activeSubjectId,
+    awayStartedAt: null,
+    lastActivityAt: Date.now(),
+  };
+}
+
 /**
  * Computes remaining time from absolute timestamps rather than decremented ticks,
  * so background tab throttling cannot cause timer drift.

@@ -49,6 +49,12 @@ export interface PersistedTimerState {
   lastActivityAt: number | null;
 }
 
+export interface JoinedGroupSession {
+  groupId: string;
+  nickname: string;
+  originalTimerState: PersistedTimerState;
+}
+
 export interface ExamGoal {
   name: string;
   /** Local calendar date in YYYY-MM-DD format. */

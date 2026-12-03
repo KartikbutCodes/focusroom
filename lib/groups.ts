@@ -15,6 +15,19 @@ export interface GroupMember {
   nickname: string;
 }
 
+export interface GroupSessionInsert {
+  group_id: string;
+  user_id: string;
+  started_at: string;
+  focused_ms: number;
+  completed: boolean;
+}
+
+export interface GroupSessionWriteResult {
+  success: boolean;
+  error?: string;
+}
+
 export function groupErrorMessage(error: unknown): string {
   const errorRecord =
     typeof error === "object" && error !== null
@@ -154,4 +167,65 @@ export async function leaveStudyGroup(groupId: string): Promise<void> {
     .eq("group_id", groupId)
     .eq("user_id", user.id);
   if (error) throw error;
+}
+
+export async function listGroupSessions(
+  groupId: string,
+  options: { since?: string; completedOnly?: boolean } = {},
+): Promise<
+  {
+    user_id: string;
+    started_at: string;
+    focused_ms: number;
+    completed: boolean;
+  }[]
+> {
+  const client = getSupabaseBrowserClient();
+  if (!client) throw new Error("Supabase is not configured.");
+
+  const batchSize = 1000;
+  const sessions: {
+    user_id: string;
+    started_at: string;
+    focused_ms: number;
+    completed: boolean;
+  }[] = [];
+
+  for (let offset = 0; ; offset += batchSize) {
+    let query = client
+      .from("group_sessions")
+      .select("user_id,started_at,focused_ms,completed")
+      .eq("group_id", groupId)
+      .order("started_at", { ascending: false })
+      .range(offset, offset + batchSize - 1);
+    if (options.since) query = query.gte("started_at", options.since);
+    if (options.completedOnly) query = query.eq("completed", true);
+    const { data, error } = await query;
+    if (error) throw error;
+    sessions.push(...(data ?? []));
+    if (!data || data.length < batchSize) return sessions;
+  }
+}
+
+export async function recordGroupSession(
+  session: GroupSessionInsert,
+): Promise<GroupSessionWriteResult> {
+  let lastError: unknown = new Error("The group session could not be saved.");
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const client = getSupabaseBrowserClient();
+      if (!client) {
+        return {
+          success: false,
+          error: "Supabase is not configured.",
+        };
+      }
+      const { error } = await client.from("group_sessions").insert(session);
+      if (!error) return { success: true };
+      lastError = error;
+    } catch (error: unknown) {
+      lastError = error;
+    }
+  }
+  return { success: false, error: groupErrorMessage(lastError) };
 }

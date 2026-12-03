@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { AccountMenu } from "@/components/AccountMenu";
+import { useAuth } from "@/components/AuthProvider";
 import { ExamCountdown } from "@/components/ExamCountdown";
 import { FocusTimer } from "@/components/FocusTimer";
 import { NotesPanel } from "@/components/NotesPanel";
@@ -35,8 +42,10 @@ import {
   createSubject,
   deleteSubject,
   getExamSnapshot,
+  getJoinedGroupSessionSnapshot,
   getSelectedSubjectSnapshot,
   getServerExamSnapshot,
+  getServerJoinedGroupSessionSnapshot,
   getServerSelectedSubjectSnapshot,
   getServerSubjectsSnapshot,
   getServerTimerSnapshot,
@@ -47,12 +56,14 @@ import {
   getSoundSettingsSnapshot,
   getToneSnapshot,
   getTimerSnapshot,
+  leaveJoinedGroupSession,
   saveExamGoal,
   saveTimerState,
   saveSoundSettings,
   saveTone,
   setSelectedSubjectId,
   subscribeExam,
+  subscribeJoinedGroupSession,
   subscribeSelectedSubject,
   subscribeSubjects,
   subscribeTimer,
@@ -60,6 +71,12 @@ import {
   subscribeSoundSettings,
   updateSubject,
 } from "@/lib/storage";
+import {
+  getActiveGroupSnapshot,
+  getServerActiveGroupSnapshot,
+  subscribeActiveGroup,
+} from "@/lib/storage";
+import { recordGroupSession } from "@/lib/groups";
 import {
   advanceTimerIfElapsed,
   buildInterruptedSession,
@@ -88,6 +105,12 @@ function formatSessionSummary(session: StudySession): string {
 }
 
 export function FocusRoom() {
+  const { user } = useAuth();
+  const activeGroupId = useSyncExternalStore(
+    subscribeActiveGroup,
+    getActiveGroupSnapshot,
+    getServerActiveGroupSnapshot,
+  );
   const hydrated = useSyncExternalStore(
     noopSubscribe,
     () => true,
@@ -97,6 +120,11 @@ export function FocusRoom() {
     subscribeTimer,
     getTimerSnapshot,
     getServerTimerSnapshot,
+  );
+  const joinedGroupSession = useSyncExternalStore(
+    subscribeJoinedGroupSession,
+    getJoinedGroupSessionSnapshot,
+    getServerJoinedGroupSessionSnapshot,
   );
   const examGoal = useSyncExternalStore(
     subscribeExam,
@@ -117,6 +145,7 @@ export function FocusRoom() {
   // `now` stays null until the first client timer callback so prerender/hydration stays deterministic.
   const [now, setNow] = useState<number | null>(null);
   const [lastSavedNotice, setLastSavedNotice] = useState<string | null>(null);
+  const [groupSyncNotice, setGroupSyncNotice] = useState<string | null>(null);
   const [focusReturnMessage, setFocusReturnMessage] = useState<string | null>(
     null,
   );
@@ -157,6 +186,28 @@ export function FocusRoom() {
           createdAt: 0,
         })
       : selectedSubject;
+
+  const syncSavedSessionsToGroup = useCallback(
+    (sessions: StudySession[]) => {
+      if (!user?.id || !activeGroupId) return;
+      for (const session of sessions) {
+        void recordGroupSession({
+          group_id: activeGroupId,
+          user_id: user.id,
+          started_at: new Date(session.startedAt).toISOString(),
+          focused_ms: session.actualFocusedMs,
+          completed: session.completed,
+        }).then((result) => {
+          if (!result.success) {
+            setGroupSyncNotice(
+              "Group stats couldn’t sync. Your session is saved locally.",
+            );
+          }
+        });
+      }
+    },
+    [user, activeGroupId],
+  );
 
   function chooseReturnMessage(
     messageTone: FocusTone,
@@ -234,6 +285,7 @@ export function FocusRoom() {
         );
         const saved = appendSessions(completedSessions);
         recordSavedNotice(saved);
+        syncSavedSessionsToGroup(saved);
         const streakAfter = computeStreak(
           getSessionsSnapshot(),
           currentNow,
@@ -385,7 +437,7 @@ export function FocusRoom() {
       window.removeEventListener("keydown", handleUserInput);
       window.removeEventListener("touchstart", handleUserInput);
     };
-  }, [hydrated, timer.status]);
+  }, [hydrated, timer.status, syncSavedSessionsToGroup]);
 
   const effectiveNow = now ?? 0;
   const remainingMs =
@@ -418,6 +470,7 @@ export function FocusRoom() {
     if (!partial) return;
     const [saved] = appendSessions([partial]);
     if (!saved) return;
+    syncSavedSessionsToGroup([saved]);
     playStoppedEarlySound();
     const subj = subjects.find((s) => s.id === saved.subjectId);
     setLastSavedNotice(
@@ -432,6 +485,7 @@ export function FocusRoom() {
     const currentNow = Date.now();
     setNow(currentNow);
     setLastSavedNotice(null);
+    setGroupSyncNotice(null);
     setFocusReturnMessage(null);
 
     const isResuming = timer.status === "paused";
@@ -696,12 +750,37 @@ export function FocusRoom() {
               onSwitchPhase={handleSwitchPhase}
             />
 
+            {joinedGroupSession && (
+              <p
+                role="status"
+                className="flex items-center gap-3 rounded-full border border-indigo-200/20 bg-slate-950/60 px-4 py-2 text-xs text-indigo-100 backdrop-blur-md"
+              >
+                Studying with {joinedGroupSession.nickname}
+                <button
+                  type="button"
+                  onClick={leaveJoinedGroupSession}
+                  className="font-medium text-white underline underline-offset-4"
+                >
+                  Leave
+                </button>
+              </p>
+            )}
+
             {lastSavedNotice && (
               <p
                 role="status"
                 className="rounded-full border border-white/12 bg-slate-950/60 px-4 py-1.5 text-xs text-slate-200 backdrop-blur-md"
               >
                 {lastSavedNotice}
+              </p>
+            )}
+
+            {groupSyncNotice && (
+              <p
+                role="status"
+                className="rounded-full border border-amber-200/15 bg-slate-950/60 px-4 py-1.5 text-xs text-amber-100 backdrop-blur-md"
+              >
+                {groupSyncNotice}
               </p>
             )}
 

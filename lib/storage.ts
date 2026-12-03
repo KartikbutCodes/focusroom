@@ -2,6 +2,7 @@ import { createInitialTimerState } from "./timer";
 import type {
   ExamGoal,
   FocusTone,
+  JoinedGroupSession,
   PersistedTimerState,
   SoundSettings,
   StudySession,
@@ -27,6 +28,7 @@ const STORAGE_KEYS = {
   soundSettings: "focusroom:v1:sound-settings",
   activeGroupId: "focusroom:v1:active-group",
   shareSubjectWithGroup: "focusroom:v1:share-subject-with-group",
+  joinedGroupSession: "focusroom:v1:joined-group-session",
 } as const;
 
 const DEFAULT_TONE: FocusTone = "gentle";
@@ -48,6 +50,7 @@ const toneListeners = new Set<Listener>();
 const soundSettingsListeners = new Set<Listener>();
 const activeGroupListeners = new Set<Listener>();
 const shareSubjectListeners = new Set<Listener>();
+const joinedGroupSessionListeners = new Set<Listener>();
 
 let timerCache: PersistedTimerState | undefined;
 let examCache: ExamGoal | null | undefined;
@@ -60,6 +63,7 @@ let toneCache: FocusTone | undefined;
 let soundSettingsCache: SoundSettings | undefined;
 let activeGroupCache: string | null | undefined;
 let shareSubjectCache: boolean | undefined;
+let joinedGroupSessionCache: JoinedGroupSession | null | undefined;
 let storageEventBound = false;
 
 function isBrowser(): boolean {
@@ -107,6 +111,9 @@ function ensureStorageListener(): void {
     } else if (event.key === STORAGE_KEYS.shareSubjectWithGroup) {
       shareSubjectCache = undefined;
       shareSubjectListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.joinedGroupSession) {
+      joinedGroupSessionCache = undefined;
+      joinedGroupSessionListeners.forEach((listener) => listener());
     }
   });
 }
@@ -532,6 +539,53 @@ export function setShareSubjectWithGroup(value: boolean): void {
   shareSubjectCache = value;
   writeJson(STORAGE_KEYS.shareSubjectWithGroup, value);
   shareSubjectListeners.forEach((listener) => listener());
+}
+
+// --- Joined Group Session ---
+
+export function subscribeJoinedGroupSession(listener: Listener): () => void {
+  ensureStorageListener();
+  joinedGroupSessionListeners.add(listener);
+  return () => {
+    joinedGroupSessionListeners.delete(listener);
+  };
+}
+
+export function getJoinedGroupSessionSnapshot(): JoinedGroupSession | null {
+  if (joinedGroupSessionCache === undefined) {
+    joinedGroupSessionCache = readJson<JoinedGroupSession>(
+      STORAGE_KEYS.joinedGroupSession,
+    );
+  }
+  return joinedGroupSessionCache;
+}
+
+export function getServerJoinedGroupSessionSnapshot(): JoinedGroupSession | null {
+  return null;
+}
+
+export function startJoinedGroupSession(
+  groupId: string,
+  nickname: string,
+  timerState: PersistedTimerState,
+): void {
+  joinedGroupSessionCache = {
+    groupId,
+    nickname,
+    originalTimerState: getTimerSnapshot(),
+  };
+  writeJson(STORAGE_KEYS.joinedGroupSession, joinedGroupSessionCache);
+  joinedGroupSessionListeners.forEach((listener) => listener());
+  saveTimerState(timerState);
+}
+
+export function leaveJoinedGroupSession(): void {
+  const joined = getJoinedGroupSessionSnapshot();
+  if (!joined) return;
+  joinedGroupSessionCache = null;
+  removeKey(STORAGE_KEYS.joinedGroupSession);
+  joinedGroupSessionListeners.forEach((listener) => listener());
+  saveTimerState(joined.originalTimerState);
 }
 
 export function getNoteForSubject(subjectId: string): SubjectNote | null {

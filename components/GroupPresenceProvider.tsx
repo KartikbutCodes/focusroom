@@ -35,6 +35,7 @@ interface GroupPresenceContextValue {
   presenceByUserId: Record<string, GroupPresenceState>;
   lastSeenByUserId: Record<string, number>;
   connection: GroupPresenceConnection;
+  clockOffsetMs: number | null;
   error: string | null;
 }
 
@@ -44,6 +45,7 @@ interface PresenceSnapshot {
   members: Record<string, GroupPresenceState>;
   lastSeen: Record<string, number>;
   connection: GroupPresenceConnection;
+  clockOffsetMs: number | null;
   error: string | null;
 }
 
@@ -54,6 +56,7 @@ const INITIAL_SNAPSHOT: PresenceSnapshot = {
   members: EMPTY_MEMBERS,
   lastSeen: {},
   connection: "offline",
+  clockOffsetMs: null,
   error: null,
 };
 
@@ -150,6 +153,10 @@ export function GroupPresenceProvider({
               previous.groupId === groupId
                 ? previous.connection
                 : "connecting",
+            clockOffsetMs:
+              previous.groupId === groupId
+                ? previous.clockOffsetMs
+                : null,
             error: previous.groupId === groupId ? previous.error : null,
           }));
         },
@@ -170,9 +177,29 @@ export function GroupPresenceProvider({
                 previous.groupId === groupId
                   ? previous.connection
                   : "connecting",
+              clockOffsetMs:
+                previous.groupId === groupId
+                  ? previous.clockOffsetMs
+                  : null,
               error: previous.groupId === groupId ? previous.error : null,
             };
           });
+        },
+        onClockOffset: (clockOffsetMs, clockError) => {
+          setSnapshot((previous) => ({
+            groupId,
+            userId,
+            members:
+              previous.groupId === groupId ? previous.members : {},
+            lastSeen:
+              previous.groupId === groupId ? previous.lastSeen : {},
+            connection:
+              previous.groupId === groupId
+                ? previous.connection
+                : "connecting",
+            clockOffsetMs,
+            error: clockError ?? null,
+          }));
         },
         onConnection: (nextConnection, nextError) => {
           setSnapshot((previous) => ({
@@ -183,7 +210,13 @@ export function GroupPresenceProvider({
             lastSeen:
               previous.groupId === groupId ? previous.lastSeen : {},
             connection: nextConnection,
-            error: nextError ?? null,
+            clockOffsetMs:
+              previous.groupId === groupId
+                ? previous.clockOffsetMs
+                : null,
+            error:
+              nextError ??
+              (previous.groupId === groupId ? previous.error : null),
           }));
         },
       },
@@ -213,6 +246,7 @@ export function GroupPresenceProvider({
     () => ({
       presenceByUserId: activeSnapshot.members,
       lastSeenByUserId: activeSnapshot.lastSeen,
+      clockOffsetMs: activeSnapshot.clockOffsetMs,
       connection,
       error: activeSnapshot.error,
     }),

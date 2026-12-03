@@ -15,6 +15,7 @@ export interface GroupPresenceState {
   phaseStartedAt: number | null;
   phaseDurationMs: number;
   presetLabel: string;
+  timeBase?: "server";
   subjectName?: string;
 }
 
@@ -27,10 +28,42 @@ export type GroupPresenceConnection =
 export interface GroupPresenceCallbacks {
   onSync: (presence: Record<string, GroupPresenceState>) => void;
   onLeave: (userIds: string[]) => void;
+  onClockOffset: (offsetMs: number | null, error?: string) => void;
   onConnection: (
     status: GroupPresenceConnection,
     error?: string,
   ) => void;
+}
+
+export async function estimateServerClockOffset(): Promise<number> {
+  const client = getSupabaseBrowserClient();
+  if (!client) throw new Error("Supabase is not configured.");
+
+  let bestSample: { latencyMs: number; offsetMs: number } | null = null;
+  for (let sample = 0; sample < 5; sample += 1) {
+    const requestStartedAt = Date.now();
+    const startedAt = performance.now();
+    const { data, error } = await client.rpc("server_now");
+    const completedAt = performance.now();
+    const localFinishedAt = Date.now();
+    if (error) throw error;
+
+    const serverTimeMs =
+      typeof data === "string" ? Date.parse(data) : Number.NaN;
+    if (!Number.isFinite(serverTimeMs)) {
+      throw new Error("The server clock returned an invalid timestamp.");
+    }
+
+    const latencyMs = completedAt - startedAt;
+    const localMidpoint = requestStartedAt + (localFinishedAt - requestStartedAt) / 2;
+    const offsetMs = serverTimeMs - localMidpoint;
+    if (!bestSample || latencyMs < bestSample.latencyMs) {
+      bestSample = { latencyMs, offsetMs };
+    }
+  }
+
+  if (!bestSample) throw new Error("Could not estimate the server clock.");
+  return bestSample.offsetMs;
 }
 
 function isPresenceState(value: unknown): value is GroupPresenceState {
@@ -45,7 +78,8 @@ function isPresenceState(value: unknown): value is GroupPresenceState {
     (state.phaseStartedAt === null ||
       typeof state.phaseStartedAt === "number") &&
     typeof state.phaseDurationMs === "number" &&
-    typeof state.presetLabel === "string"
+    typeof state.presetLabel === "string" &&
+    state.timeBase === "server"
   );
 }
 
@@ -64,6 +98,7 @@ export function connectGroupPresence(
   let subscribed = false;
   let currentState: GroupPresenceState | null = null;
   let trackedSignature: string | null = null;
+  let clockOffsetMs: number | null = null;
   const channel: RealtimeChannel = client.channel(`group:${groupId}`, {
     config: { presence: { key: userId } },
   });
@@ -83,10 +118,18 @@ export function connectGroupPresence(
 
   function trackCurrent(force = false) {
     if (!active || !subscribed || !currentState) return;
-    const signature = JSON.stringify(currentState);
+    const serverState: GroupPresenceState = {
+      ...currentState,
+      phaseStartedAt:
+        currentState.phaseStartedAt === null || clockOffsetMs === null
+          ? null
+          : currentState.phaseStartedAt + clockOffsetMs,
+      timeBase: "server",
+    };
+    const signature = JSON.stringify(serverState);
     if (!force && signature === trackedSignature) return;
     trackedSignature = signature;
-    void channel.track(currentState).then((result) => {
+    void channel.track(serverState).then((result) => {
       if (!active || result === "ok") return;
       callbacks.onConnection(
         "reconnecting",
@@ -123,6 +166,24 @@ export function connectGroupPresence(
       callbacks.onConnection("connected");
       trackCurrent(true);
       reportPresence();
+      void estimateServerClockOffset()
+        .then((offsetMs) => {
+          if (!active) return;
+          clockOffsetMs = offsetMs;
+          callbacks.onClockOffset(offsetMs);
+          trackCurrent(true);
+        })
+        .catch((error: unknown) => {
+          if (!active) return;
+          clockOffsetMs = null;
+          callbacks.onClockOffset(
+            null,
+            error instanceof Error
+              ? `Session sync unavailable: ${error.message}`
+              : "Session sync unavailable. Check your connection and try again.",
+          );
+          trackCurrent(true);
+        });
       return;
     }
     subscribed = false;
