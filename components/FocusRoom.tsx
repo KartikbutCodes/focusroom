@@ -681,8 +681,8 @@ export function FocusRoom() {
               aria-hidden="true"
               className="h-2.5 w-2.5 rounded-full bg-indigo-300 shadow-[0_0_12px_rgba(165,180,252,0.8)]"
             />
-            <h1 className="app-page-title text-lg font-semibold tracking-tight">
-              Focusroom
+            <h1 className="text-lg font-semibold tracking-tight text-white">
+              FocusRoom
             </h1>
           </div>
 
