@@ -237,7 +237,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
   return (
     <>
       <SkyBackground palette={computeSkyPalette(0.35)} />
-      <main className="relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
+      <main className="app-page-main relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
         <header className="mx-auto flex max-w-5xl items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="h-2.5 w-2.5 rounded-full bg-indigo-300 shadow-[0_0_12px_rgba(165,180,252,0.8)]" />
@@ -250,7 +250,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
         </header>
 
         <div className="mx-auto mt-8 max-w-5xl">
-          <h2 className="text-2xl font-semibold text-white">Study groups</h2>
+          <h2 className="app-page-title text-2xl font-semibold">Study groups</h2>
           {loading ? (
             <p role="status" className="mt-6 text-sm text-slate-300">Checking account…</p>
           ) : !configured ? (

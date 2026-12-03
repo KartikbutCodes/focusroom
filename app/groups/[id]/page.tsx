@@ -14,7 +14,7 @@ export default function GroupPage({
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-slate-950 px-4 py-8 text-sm text-slate-300">
+        <main className="app-page-main min-h-screen bg-slate-950 px-4 py-8 text-sm text-slate-300">
           Loading study group…
         </main>
       }

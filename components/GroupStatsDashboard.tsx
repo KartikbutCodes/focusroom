@@ -97,7 +97,7 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
   return (
     <>
       <SkyBackground palette={computeSkyPalette(0.35)} />
-      <main className="relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
+      <main className="app-page-main relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
         <header className="mx-auto flex max-w-4xl items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="h-2.5 w-2.5 rounded-full bg-indigo-300 shadow-[0_0_12px_rgba(165,180,252,0.8)]" />
@@ -123,7 +123,7 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-200/75">
             Group stats
           </p>
-          <h2 className="mt-2 text-2xl font-semibold text-white">
+          <h2 className="app-page-title mt-2 text-2xl font-semibold">
             {currentLoaded?.group?.name ?? "Your study group"}
           </h2>
           {authLoading ? (

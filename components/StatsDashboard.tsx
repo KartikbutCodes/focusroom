@@ -88,14 +88,14 @@ export function StatsDashboard() {
     <>
       <SkyBackground palette={skyPalette} />
 
-      <main className="relative mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 py-8 sm:px-6 sm:py-10">
+      <main className="app-page-main relative mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 py-8 sm:px-6 sm:py-10">
         <header className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <span
               aria-hidden="true"
               className="h-2.5 w-2.5 rounded-full bg-indigo-300 shadow-[0_0_12px_rgba(165,180,252,0.8)]"
             />
-            <h1 className="text-lg font-semibold tracking-tight text-white">
+            <h1 className="app-page-title text-lg font-semibold tracking-tight">
               Focus Stats
             </h1>
           </div>

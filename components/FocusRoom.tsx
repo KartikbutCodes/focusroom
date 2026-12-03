@@ -667,7 +667,7 @@ export function FocusRoom() {
     <>
       <SkyBackground palette={skyPalette} />
 
-      <main className="relative flex min-h-screen flex-col px-4 py-8 sm:px-6 sm:py-10">
+      <main className="app-page-main relative flex min-h-screen flex-col px-4 py-8 sm:px-6 sm:py-10">
         {/* ── Header ── */}
         <header className="flex w-full items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -675,7 +675,7 @@ export function FocusRoom() {
               aria-hidden="true"
               className="h-2.5 w-2.5 rounded-full bg-indigo-300 shadow-[0_0_12px_rgba(165,180,252,0.8)]"
             />
-            <h1 className="text-lg font-semibold tracking-tight text-white">
+            <h1 className="app-page-title text-lg font-semibold tracking-tight">
               Focusroom
             </h1>
           </div>
