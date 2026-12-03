@@ -288,19 +288,21 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                     </div>
                   )}
                 </div>
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void handleCreate();
-                  }}
-                  className="rounded-2xl border border-white/12 bg-slate-950/60 p-4 backdrop-blur-md"
-                >
-                  <label className="block text-xs text-slate-300">
-                    Create a group
-                    <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Study room" className="mt-2 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white" />
-                  </label>
-                  <button disabled={busy} className="mt-3 w-full rounded-lg bg-indigo-400/20 px-3 py-2 text-xs font-medium text-indigo-100 disabled:opacity-50">Create</button>
-                </form>
+                {!user.isAnonymous && (
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void handleCreate();
+                    }}
+                    className="rounded-2xl border border-white/12 bg-slate-950/60 p-4 backdrop-blur-md"
+                  >
+                    <label className="block text-xs text-slate-300">
+                      Create a group
+                      <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Study room" className="mt-2 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white" />
+                    </label>
+                    <button disabled={busy} className="mt-3 w-full rounded-lg bg-indigo-400/20 px-3 py-2 text-xs font-medium text-indigo-100 disabled:opacity-50">Create</button>
+                  </form>
+                )}
                 <form
                   onSubmit={(event) => {
                     event.preventDefault();

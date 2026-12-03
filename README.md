@@ -5,7 +5,11 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`.
 To enable accounts and study groups, apply
 [`supabase/migrations/20261202163000_groups.sql`](./supabase/migrations/20261202163000_groups.sql)
-to your Supabase project using its SQL Editor. Sign in to create or join groups.
+and then
+[`supabase/migrations/20261203182100_guest_accounts.sql`](./supabase/migrations/20261203182100_guest_accounts.sql)
+to your Supabase project using its SQL Editor. Enable anonymous sign-ins in
+Supabase Auth settings to allow guest accounts. Guests can join groups but
+cannot create them.
 Without Supabase configuration and this migration, the solo timer remains available
 but account and group features are disabled.
 

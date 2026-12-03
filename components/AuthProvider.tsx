@@ -17,6 +17,7 @@ import {
 export interface AuthUser {
   id: string;
   email: string | null;
+  isAnonymous: boolean;
   nickname: string;
   profileError: string | null;
 }
@@ -31,6 +32,11 @@ interface AuthContextValue {
     nickname: string,
   ) => Promise<string | null>;
   signIn: (email: string, password: string) => Promise<string | null>;
+  continueAsGuest: (nickname: string) => Promise<string | null>;
+  saveAccount: (
+    email: string,
+    password: string,
+  ) => Promise<{ message: string | null; error: string | null }>;
   signOut: () => Promise<string | null>;
   saveNickname: (nickname: string) => Promise<string | null>;
 }
@@ -52,13 +58,32 @@ function authErrorMessage(error: unknown): string {
           : typeof errorRecord?.error_description === "string"
             ? errorRecord.error_description
             : "";
-  const lower = message.toLowerCase();
+  const code =
+    typeof errorRecord?.code === "string" ? errorRecord.code.toLowerCase() : "";
+  const lower = `${message} ${code}`.toLowerCase();
+  const status =
+    typeof errorRecord?.status === "number" ? errorRecord.status : null;
+  if (
+    lower.includes("anonymous") &&
+    (lower.includes("disabled") || lower.includes("not enabled"))
+  ) {
+    return "Guest sign-in is disabled for this Supabase project. Ask the project administrator to enable anonymous sign-ins.";
+  }
+  if (
+    lower.includes("rate limit") ||
+    lower.includes("too many requests") ||
+    lower.includes("over_email_send_rate_limit") ||
+    status === 429
+  ) {
+    return "Too many account attempts. Please wait a few minutes and try again.";
+  }
   if (
     lower.includes("already registered") ||
     lower.includes("already exists") ||
-    lower.includes("email_exists")
+    lower.includes("email_exists") ||
+    lower.includes("email already in use")
   ) {
-    return "An account with this email already exists.";
+    return "This email is already in use. Try another email or log in to that account.";
   }
   if (
     lower.includes("invalid login credentials") ||
@@ -69,9 +94,11 @@ function authErrorMessage(error: unknown): string {
   if (
     lower.includes("fetch") ||
     lower.includes("network") ||
-    lower.includes("failed to fetch")
+    lower.includes("failed to fetch") ||
+    lower.includes("load failed") ||
+    lower.includes("timeout")
   ) {
-    return "Can't reach Supabase right now. Solo mode is still available.";
+    return "Can't reach Supabase right now. Check your connection and try again. Solo mode is still available.";
   }
   return message || "The account request failed. Please try again.";
 }
@@ -125,6 +152,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser({
         id: nextUser.id,
         email: nextUser.email ?? null,
+        isAnonymous: nextUser.is_anonymous === true,
         nickname: profileNickname || fallbackNickname,
         profileError,
       });
@@ -199,6 +227,106 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const continueAsGuest = useCallback(
+    async (nickname: string): Promise<string | null> => {
+      const client = getSupabaseBrowserClient();
+      if (!client) return "Supabase is not configured.";
+      const cleanNickname = nickname.trim();
+      if (cleanNickname.length < 2 || cleanNickname.length > 20) {
+        return "Nickname must be between 2 and 20 characters.";
+      }
+      try {
+        const { data, error } = await client.auth.signInAnonymously({
+          options: { data: { nickname: cleanNickname } },
+        });
+        if (error) return authErrorMessage(error);
+        if (!data.user) return "Guest sign-in did not return an account. Please try again.";
+        const { error: profileError } = await client
+          .from("profiles")
+          .upsert(
+            { id: data.user.id, nickname: cleanNickname },
+            { onConflict: "id" },
+          );
+        if (profileError) return authErrorMessage(profileError);
+        setUser({
+          id: data.user.id,
+          email: data.user.email ?? null,
+          isAnonymous: data.user.is_anonymous === true,
+          nickname: cleanNickname,
+          profileError: null,
+        });
+        return null;
+      } catch (error: unknown) {
+        return authErrorMessage(error);
+      }
+    },
+    [],
+  );
+
+  const saveAccount = useCallback(
+    async (
+      email: string,
+      password: string,
+    ): Promise<{ message: string | null; error: string | null }> => {
+      const client = getSupabaseBrowserClient();
+      if (!client || !user) {
+        return { message: null, error: "Sign in before saving your account." };
+      }
+      if (!user.isAnonymous) {
+        return { message: null, error: "This account is already saved." };
+      }
+      const cleanEmail = email.trim();
+      if (!cleanEmail || password.length < 6) {
+        return {
+          message: null,
+          error: "Enter a valid email and a password of at least 6 characters.",
+        };
+      }
+      try {
+        const { data, error } = await client.auth.updateUser({
+          email: cleanEmail,
+          password,
+        });
+        if (error) return { message: null, error: authErrorMessage(error) };
+        if (!data.user) {
+          return {
+            message: null,
+            error: "The account could not be saved. Please try again.",
+          };
+        }
+        if (data.user.id !== user.id) {
+          return {
+            message: null,
+            error: "The account identity changed unexpectedly. Please contact support.",
+          };
+        }
+        const emailConfirmed =
+          data.user.email?.toLowerCase() === cleanEmail.toLowerCase();
+        setUser((currentUser) =>
+          currentUser?.id === data.user.id
+            ? {
+                ...currentUser,
+                email: emailConfirmed
+                  ? data.user.email ?? null
+                  : currentUser.email,
+                isAnonymous:
+                  data.user.is_anonymous ?? currentUser.isAnonymous,
+              }
+            : currentUser,
+        );
+        return {
+          message: emailConfirmed
+            ? "Your guest account is now saved with this email and password."
+            : `Check ${cleanEmail} for a confirmation link to finish saving your account.`,
+          error: null,
+        };
+      } catch (error: unknown) {
+        return { message: null, error: authErrorMessage(error) };
+      }
+    },
+    [user],
+  );
+
   const signOut = useCallback(async (): Promise<string | null> => {
     const client = getSupabaseBrowserClient();
     if (!client) return null;
@@ -238,10 +366,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       configured,
       signUp,
       signIn,
+      continueAsGuest,
+      saveAccount,
       signOut,
       saveNickname,
     }),
-    [user, loading, configured, signUp, signIn, signOut, saveNickname],
+    [
+      user,
+      loading,
+      configured,
+      signUp,
+      signIn,
+      continueAsGuest,
+      saveAccount,
+      signOut,
+      saveNickname,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
