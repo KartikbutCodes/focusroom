@@ -21,11 +21,28 @@ export interface GroupSessionInsert {
   started_at: string;
   focused_ms: number;
   completed: boolean;
+  distractions: number | null;
+  away_ms: number | null;
+}
+
+export interface GroupSessionRow {
+  user_id: string;
+  started_at: string;
+  focused_ms: number;
+  completed: boolean;
+  distractions: number | null;
+  away_ms: number | null;
+}
+
+export interface GroupSessionsResult {
+  sessions: GroupSessionRow[];
+  metricsAvailable: boolean;
 }
 
 export interface GroupSessionWriteResult {
   success: boolean;
   error?: string;
+  metricsAvailable?: boolean;
 }
 
 export function groupErrorMessage(error: unknown): string {
@@ -70,6 +87,20 @@ export function groupErrorMessage(error: unknown): string {
     return String(error);
   }
   return "The group request failed. Please try again.";
+}
+
+function isMissingDistractionMetricsColumn(error: unknown): boolean {
+  const record =
+    typeof error === "object" && error !== null
+      ? (error as Record<string, unknown>)
+      : null;
+  const message =
+    typeof record?.message === "string" ? record.message.toLowerCase() : "";
+  const code = typeof record?.code === "string" ? record.code : "";
+  return (
+    (code === "42703" || code === "PGRST204") &&
+    (message.includes("distractions") || message.includes("away_ms"))
+  );
 }
 
 export async function createStudyGroup(name: string): Promise<string> {
@@ -172,38 +203,63 @@ export async function leaveStudyGroup(groupId: string): Promise<void> {
 export async function listGroupSessions(
   groupId: string,
   options: { since?: string; completedOnly?: boolean } = {},
-): Promise<
-  {
-    user_id: string;
-    started_at: string;
-    focused_ms: number;
-    completed: boolean;
-  }[]
-> {
+): Promise<GroupSessionsResult> {
   const client = getSupabaseBrowserClient();
   if (!client) throw new Error("Supabase is not configured.");
+  const supabase = client;
 
   const batchSize = 1000;
-  const sessions: {
-    user_id: string;
-    started_at: string;
-    focused_ms: number;
-    completed: boolean;
-  }[] = [];
+  async function loadSessions(
+    includeMetrics: boolean,
+  ): Promise<GroupSessionRow[]> {
+    const sessions: GroupSessionRow[] = [];
+    for (let offset = 0; ; offset += batchSize) {
+      const table = supabase.from("group_sessions");
+      let query = (includeMetrics
+        ? table.select(
+            "user_id,started_at,focused_ms,completed,distractions,away_ms",
+          )
+        : table.select("user_id,started_at,focused_ms,completed"))
+        .eq("group_id", groupId)
+        .order("started_at", { ascending: false })
+        .range(offset, offset + batchSize - 1);
+      if (options.since) query = query.gte("started_at", options.since);
+      if (options.completedOnly) query = query.eq("completed", true);
+      const { data, error } = await query;
+      if (error) throw error;
+      sessions.push(...(data ?? []).map((row) => {
+        const rowWithMetrics =
+          "distractions" in row && "away_ms" in row ? row : null;
+        return {
+          user_id: row.user_id,
+          started_at: row.started_at,
+          focused_ms: row.focused_ms,
+          completed: row.completed,
+          distractions:
+            rowWithMetrics && typeof rowWithMetrics.distractions === "number"
+              ? rowWithMetrics.distractions
+              : null,
+          away_ms:
+            rowWithMetrics && typeof rowWithMetrics.away_ms === "number"
+              ? rowWithMetrics.away_ms
+              : null,
+        };
+      }));
+      if (!data || data.length < batchSize) return sessions;
+    }
+  }
 
-  for (let offset = 0; ; offset += batchSize) {
-    let query = client
-      .from("group_sessions")
-      .select("user_id,started_at,focused_ms,completed")
-      .eq("group_id", groupId)
-      .order("started_at", { ascending: false })
-      .range(offset, offset + batchSize - 1);
-    if (options.since) query = query.gte("started_at", options.since);
-    if (options.completedOnly) query = query.eq("completed", true);
-    const { data, error } = await query;
-    if (error) throw error;
-    sessions.push(...(data ?? []));
-    if (!data || data.length < batchSize) return sessions;
+  try {
+    return {
+      sessions: await loadSessions(true),
+      metricsAvailable: true,
+    };
+  } catch (error: unknown) {
+    if (!isMissingDistractionMetricsColumn(error)) throw error;
+    return {
+      sessions: await loadSessions(false),
+      metricsAvailable: false,
+    };
   }
 }
 
@@ -221,7 +277,23 @@ export async function recordGroupSession(
         };
       }
       const { error } = await client.from("group_sessions").insert(session);
-      if (!error) return { success: true };
+      if (!error) return { success: true, metricsAvailable: true };
+      if (isMissingDistractionMetricsColumn(error)) {
+        const { error: legacyError } = await client
+          .from("group_sessions")
+          .insert({
+            group_id: session.group_id,
+            user_id: session.user_id,
+            started_at: session.started_at,
+            focused_ms: session.focused_ms,
+            completed: session.completed,
+          });
+        if (!legacyError) {
+          return { success: true, metricsAvailable: false };
+        }
+        lastError = legacyError;
+        continue;
+      }
       lastError = error;
     } catch (error: unknown) {
       lastError = error;

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { GroupDistractionSummary } from "@/components/GroupDistractionSummary";
 import { SkyBackground } from "@/components/SkyBackground";
 import {
   getStudyGroup,
@@ -24,6 +25,7 @@ interface LoadedGroupStats {
   userId: string;
   group: StudyGroup | null;
   stats: GroupStats;
+  metricsAvailable: boolean;
 }
 
 interface GroupStatsLoadError {
@@ -65,11 +67,14 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
           userId: user.id,
           group,
           stats: calculateGroupStats(
-            weeklySessions,
-            completedSessions,
+            weeklySessions.sessions,
+            completedSessions.sessions,
             members,
             now,
           ),
+          metricsAvailable:
+            weeklySessions.metricsAvailable &&
+            completedSessions.metricsAvailable,
         });
         setLoadError(null);
       })
@@ -193,6 +198,12 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
                   </p>
                 </section>
               </div>
+
+              <GroupDistractionSummary
+                stats={currentLoaded.stats}
+                userId={user.id}
+                metricsAvailable={currentLoaded.metricsAvailable}
+              />
 
               <section className="mt-5 rounded-2xl border border-white/12 bg-slate-950/60 p-5 backdrop-blur-md sm:p-6">
                 <div className="flex flex-wrap items-end justify-between gap-2">

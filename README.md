@@ -3,15 +3,17 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 ## Supabase setup
 
 Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`.
-To enable accounts and study groups, apply
-[`supabase/migrations/20261202163000_groups.sql`](./supabase/migrations/20261202163000_groups.sql)
-and then
-[`supabase/migrations/20261203182100_guest_accounts.sql`](./supabase/migrations/20261203182100_guest_accounts.sql)
-to your Supabase project using its SQL Editor. Enable anonymous sign-ins in
-Supabase Auth settings to allow guest accounts. Guests can join groups but
-cannot create them.
-Without Supabase configuration and this migration, the solo timer remains available
-but account and group features are disabled.
+To enable accounts, study groups, and shared distraction stats, apply the
+following migrations in order in your Supabase SQL Editor:
+- [`supabase/migrations/20261202163000_groups.sql`](./supabase/migrations/20261202163000_groups.sql)
+- [`supabase/migrations/20261203182100_guest_accounts.sql`](./supabase/migrations/20261203182100_guest_accounts.sql)
+- [`supabase/migrations/20261203191700_group_distraction_stats.sql`](./supabase/migrations/20261203191700_group_distraction_stats.sql)
+Enable anonymous sign-ins in Supabase Auth settings to allow guest accounts.
+Guests can join groups but
+cannot create them. Distraction counts and time-away summaries are shared with
+all members of a group.
+Without Supabase configuration and these migrations, the solo timer remains
+available but account and group features are disabled.
 
 ## Getting Started
 

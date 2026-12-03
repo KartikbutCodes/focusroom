@@ -3,6 +3,8 @@ export interface GroupStatsSession {
   started_at: string;
   focused_ms: number;
   completed: boolean;
+  distractions: number | null;
+  away_ms: number | null;
 }
 
 export interface GroupStatsMember {
@@ -12,6 +14,11 @@ export interface GroupStatsMember {
 
 export interface GroupMemberStats extends GroupStatsMember {
   focusedMs: number;
+  focusSessionCount: number;
+  trackedSessionCount: number;
+  distractionCount: number;
+  awayMs: number;
+  averageAwayMs: number | null;
 }
 
 export interface GroupStats {
@@ -19,6 +26,10 @@ export interface GroupStats {
   weeklyFocusedMs: number;
   memberStats: GroupMemberStats[];
   streakDays: number;
+  distractionCount: number;
+  awayMs: number;
+  trackedSessionCount: number;
+  sessionCount: number;
 }
 
 export function getLocalWeekStart(date: Date): Date {
@@ -74,8 +85,21 @@ export function calculateGroupStats(
 ): GroupStats {
   const weekStart = getLocalWeekStart(now);
   const nowMs = now.getTime();
-  const weeklyTotals = new Map<string, number>();
+  const memberTotals = new Map<
+    string,
+    {
+      focusedMs: number;
+      focusSessionCount: number;
+      trackedSessionCount: number;
+      distractionCount: number;
+      awayMs: number;
+    }
+  >();
   let weeklyFocusedMs = 0;
+  let distractionCount = 0;
+  let awayMs = 0;
+  let trackedSessionCount = 0;
+  let sessionCount = 0;
 
   for (const session of weeklySessions) {
     const startedAt = new Date(session.started_at).getTime();
@@ -86,17 +110,54 @@ export function calculateGroupStats(
       continue;
     }
     weeklyFocusedMs += focusedMs;
-    weeklyTotals.set(
-      session.user_id,
-      (weeklyTotals.get(session.user_id) ?? 0) + focusedMs,
-    );
+    sessionCount += 1;
+    const totals = memberTotals.get(session.user_id) ?? {
+      focusedMs: 0,
+      focusSessionCount: 0,
+      trackedSessionCount: 0,
+      distractionCount: 0,
+      awayMs: 0,
+    };
+    totals.focusedMs += focusedMs;
+    totals.focusSessionCount += 1;
+
+    if (
+      typeof session.distractions === "number" &&
+      Number.isFinite(session.distractions) &&
+      session.distractions >= 0 &&
+      typeof session.away_ms === "number" &&
+      Number.isFinite(session.away_ms) &&
+      session.away_ms >= 0
+    ) {
+      const sessionDistractions = Math.floor(session.distractions);
+      totals.trackedSessionCount += 1;
+      totals.distractionCount += sessionDistractions;
+      totals.awayMs += session.away_ms;
+      distractionCount += sessionDistractions;
+      awayMs += session.away_ms;
+      trackedSessionCount += 1;
+    }
+    memberTotals.set(session.user_id, totals);
   }
 
   const memberStats = members
-    .map((member) => ({
-      ...member,
-      focusedMs: weeklyTotals.get(member.user_id) ?? 0,
-    }))
+    .map((member) => {
+      const totals = memberTotals.get(member.user_id);
+      const memberDistractions = totals?.distractionCount ?? 0;
+      const memberAwayMs = totals?.awayMs ?? 0;
+      return {
+        ...member,
+        focusedMs: totals?.focusedMs ?? 0,
+        focusSessionCount: totals?.focusSessionCount ?? 0,
+        trackedSessionCount: totals?.trackedSessionCount ?? 0,
+        distractionCount: memberDistractions,
+        awayMs: memberAwayMs,
+        averageAwayMs:
+          memberDistractions > 0
+            ? Math.round(memberAwayMs / memberDistractions)
+            : null,
+      };
+    })
     .sort(
       (a, b) =>
         b.focusedMs - a.focusedMs ||
@@ -108,6 +169,10 @@ export function calculateGroupStats(
     weeklyFocusedMs,
     memberStats,
     streakDays: computeGroupStreak(completedSessions, now),
+    distractionCount,
+    awayMs,
+    trackedSessionCount,
+    sessionCount,
   };
 }
 
@@ -118,4 +183,10 @@ export function formatGroupFocusedTime(focusedMs: number): string {
   if (hours === 0) return `${remainingMinutes}m`;
   if (remainingMinutes === 0) return `${hours}h`;
   return `${hours}h ${remainingMinutes}m`;
+}
+
+export function formatAverageAwayTime(awayMs: number | null): string {
+  if (awayMs === null) return "No away events";
+  if (awayMs < 60_000) return "<1m";
+  return formatGroupFocusedTime(awayMs);
 }

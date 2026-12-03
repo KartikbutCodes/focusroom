@@ -197,10 +197,16 @@ export function FocusRoom() {
           started_at: new Date(session.startedAt).toISOString(),
           focused_ms: session.actualFocusedMs,
           completed: session.completed,
+          distractions: session.distractions ?? null,
+          away_ms: session.awayMs ?? null,
         }).then((result) => {
           if (!result.success) {
             setGroupSyncNotice(
               "Group stats couldn’t sync. Your session is saved locally.",
+            );
+          } else if (result.metricsAvailable === false) {
+            setGroupSyncNotice(
+              "Group focus stats synced. Apply the latest Supabase migration to share distraction details.",
             );
           }
         });
