@@ -439,3 +439,141 @@ body {
     transform: none !important;
   }
 }
+
+/* Shared glass surfaces across the timer, stats, groups, and notes screens. */
+.backdrop-blur-xl {
+  border-color: rgba(165, 180, 252, 0.2);
+  background-image:
+    linear-gradient(145deg, rgba(99, 102, 241, 0.09), transparent 58%),
+    linear-gradient(rgba(15, 23, 42, 0.14), rgba(7, 11, 26, 0.04));
+  box-shadow:
+    0 24px 70px rgba(2, 6, 23, 0.24),
+    inset 0 1px rgba(224, 231, 255, 0.045);
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .backdrop-blur-xl:hover {
+    border-color: rgba(165, 180, 252, 0.32);
+    box-shadow:
+      0 28px 78px rgba(2, 6, 23, 0.3),
+      0 0 32px rgba(99, 102, 241, 0.08),
+      inset 0 1px rgba(224, 231, 255, 0.07);
+    transform: translateY(-2px);
+  }
+}
+
+.portfolio-shell {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(99, 102, 241, 0.2), transparent 42rem),
+    var(--portfolio-bg);
+}
+
+.portfolio-shell::before {
+  position: absolute;
+  z-index: 0;
+  inset: -12% -18% auto;
+  height: min(68rem, 125vh);
+  content: "";
+  pointer-events: none;
+  opacity: 0.86;
+  background:
+    radial-gradient(ellipse at 22% 28%, rgba(99, 102, 241, 0.25), transparent 34%),
+    radial-gradient(ellipse at 78% 20%, rgba(192, 132, 252, 0.2), transparent 30%),
+    radial-gradient(ellipse at 53% 70%, rgba(34, 211, 238, 0.1), transparent 34%);
+  filter: blur(38px);
+  animation: portfolio-ambient-drift 18s ease-in-out infinite alternate;
+}
+
+.portfolio-heading-gradient {
+  color: transparent;
+  background: linear-gradient(105deg, #fff 4%, #c4b5fd 38%, #818cf8 66%, #67e8f9 98%);
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: portfolio-gradient-shift 8s ease-in-out infinite alternate;
+}
+
+.portfolio-panel {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(165, 180, 252, 0.24);
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(129, 140, 248, 0.15), transparent 58%),
+    linear-gradient(135deg, rgba(20, 25, 52, 0.9), rgba(12, 17, 37, 0.78));
+  box-shadow: 0 28px 85px rgba(2, 6, 23, 0.3), inset 0 1px rgba(224, 231, 255, 0.07);
+}
+
+.portfolio-panel::before {
+  position: absolute;
+  top: 12%;
+  bottom: 12%;
+  left: 0;
+  width: 2px;
+  content: "";
+  background: linear-gradient(180deg, #c4b5fd, #818cf8 58%, #67e8f9);
+  box-shadow: 0 0 24px rgba(129, 140, 248, 0.72);
+}
+
+.portfolio-feature {
+  border-color: rgba(165, 180, 252, 0.2);
+  box-shadow: inset 0 1px rgba(224, 231, 255, 0.05);
+}
+
+.portfolio-feature:nth-child(2) {
+  background: linear-gradient(145deg, rgba(192, 132, 252, 0.16), transparent 78%), var(--portfolio-surface);
+}
+
+.portfolio-feature:nth-child(3) {
+  background: linear-gradient(145deg, rgba(34, 211, 238, 0.12), transparent 78%), var(--portfolio-surface);
+}
+
+.portfolio-feature:nth-child(4) {
+  background: linear-gradient(145deg, rgba(129, 140, 248, 0.13), transparent 78%), var(--portfolio-surface);
+}
+
+.portfolio-visual-ring-inner {
+  animation: portfolio-spin-reverse 48s linear infinite;
+}
+
+.portfolio-orbit-dot {
+  animation: portfolio-dot-float 4.8s ease-in-out infinite;
+}
+
+.portfolio-orbit-dot-alt {
+  animation: portfolio-dot-float 5.6s ease-in-out 700ms infinite reverse;
+}
+
+@keyframes portfolio-gradient-shift {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+
+@keyframes portfolio-ambient-drift {
+  from { transform: translate3d(-1.5%, 0, 0) scale(0.97); }
+  to { transform: translate3d(1.5%, 2%, 0) scale(1.04); }
+}
+
+@keyframes portfolio-spin-reverse {
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes portfolio-dot-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop-blur-xl,
+  .portfolio-heading-gradient,
+  .portfolio-shell::before,
+  .portfolio-visual-ring-inner,
+  .portfolio-orbit-dot,
+  .portfolio-orbit-dot-alt {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}

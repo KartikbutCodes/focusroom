@@ -41,7 +41,7 @@ export function AboutPortfolio() {
               id="portfolio-title"
               className="mt-6 max-w-3xl text-5xl font-semibold leading-[1.03] tracking-[-0.055em] sm:text-6xl lg:text-7xl"
             >
-              {creatorInfo.name}
+              <span className="portfolio-heading-gradient">{creatorInfo.name}</span>
               <span className="portfolio-title-period">.</span>
             </h1>
             <p className="portfolio-copy mt-5 text-base font-medium sm:text-lg">
