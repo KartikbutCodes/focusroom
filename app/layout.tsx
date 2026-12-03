@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AuthProvider } from "@/components/AuthProvider";
 import { GroupPresenceProvider } from "@/components/GroupPresenceProvider";
+import { SiteFooter } from "@/components/SiteFooter";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +14,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
         <AuthProvider>
-          <GroupPresenceProvider>{children}</GroupPresenceProvider>
+          <GroupPresenceProvider>
+            <div className="flex min-h-full flex-1 flex-col">
+              {children}
+              <SiteFooter />
+            </div>
+          </GroupPresenceProvider>
         </AuthProvider>
       </body>
     </html>
