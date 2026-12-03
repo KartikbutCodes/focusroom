@@ -70,7 +70,7 @@ export function FocusTimer({
   return (
     <section
       aria-label="Focus timer"
-      className="flex w-full max-w-md flex-col items-center rounded-3xl border border-white/12 bg-slate-950/50 px-5 py-4 shadow-2xl backdrop-blur-xl sm:px-7 sm:py-5"
+      className="app-timer-card flex w-full max-w-md flex-col items-center rounded-3xl border border-white/12 bg-slate-950/50 px-5 py-4 shadow-2xl backdrop-blur-xl sm:px-7 sm:py-5"
     >
       {/* Phase & subject pills */}
       <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
@@ -209,7 +209,7 @@ export function FocusTimer({
               isFocus && selectedSubject
                 ? selectedSubject.color
                 : isFocus
-                  ? "rgba(165, 180, 252, 0.9)"
+                  ? "rgba(77, 242, 161, 0.95)"
                   : "rgba(110, 231, 183, 0.9)"
             }
             strokeWidth="7"
@@ -234,12 +234,12 @@ export function FocusTimer({
       </div>
 
       {/* Controls */}
-      <div className="mt-4 flex items-center gap-3">
+      <div className="app-timer-actions mt-4 flex items-center gap-3">
         <button
           type="button"
           onClick={isRunning ? onPause : onStart}
           disabled={startBlocked}
-          className={`min-w-28 rounded-full px-7 py-2.5 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-45 ${
+          className={`app-primary-button min-w-28 rounded-full px-7 py-2.5 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-45 ${
             isRunning
               ? "border border-white/20 bg-white/15 text-white hover:bg-white/25"
               : "bg-white text-slate-950 shadow-lg hover:bg-slate-100"
@@ -252,7 +252,7 @@ export function FocusTimer({
           type="button"
           onClick={onReset}
           disabled={timer.status === "idle"}
-          className="rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:bg-white/12 disabled:cursor-not-allowed disabled:opacity-40"
+          className="app-secondary-button rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:bg-white/12 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Reset
         </button>

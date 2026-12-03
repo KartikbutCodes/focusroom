@@ -53,7 +53,7 @@ export function PresetSelector({
       <div
         role="group"
         aria-label="Timer presets"
-        className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-white/5 p-1.5 backdrop-blur-md"
+        className="app-preset-selector inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-white/5 p-1.5 backdrop-blur-md"
       >
         {PRESET_ORDER.map((id) => {
           const preset = TIMER_PRESETS[id];

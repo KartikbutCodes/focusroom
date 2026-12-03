@@ -51,7 +51,7 @@ export function NotesPanel({
           // Shared styles
           "flex flex-col gap-3 rounded-2xl border border-white/10 bg-slate-950/70 p-4 backdrop-blur-md",
           // Wide screen: static column, min-height fills the timer area
-          "lg:static lg:flex lg:flex-1 lg:translate-x-0 lg:min-h-[300px]",
+          "lg:static lg:flex lg:flex-1 lg:translate-x-0 lg:rounded-2xl lg:min-h-[300px]",
           // Narrow screen: fixed right drawer
           "fixed inset-y-0 right-0 z-30 w-80 max-w-[90vw] rounded-r-none transition-transform duration-300",
           isOpen ? "translate-x-0" : "translate-x-full",
