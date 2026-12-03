@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { SkyBackground } from "@/components/SkyBackground";
 import { useAuth } from "@/components/AuthProvider";
+import { useGroupPresence } from "@/components/GroupPresenceProvider";
 import {
   createStudyGroup,
   groupErrorMessage,
@@ -23,11 +24,35 @@ import {
   subscribeActiveGroup,
 } from "@/lib/storage";
 import { computeSkyPalette } from "@/lib/sky";
+import {
+  formatLastSeen,
+  formatPhaseElapsed,
+  type GroupPresenceStatus,
+} from "@/lib/presence";
 import { useSyncExternalStore } from "react";
+import {
+  getServerShareSubjectWithGroupSnapshot,
+  getShareSubjectWithGroupSnapshot,
+  setShareSubjectWithGroup,
+  subscribeShareSubjectWithGroup,
+} from "@/lib/storage";
+
+function presenceLabel(status: GroupPresenceStatus): string {
+  if (status === "focusing") return "Focusing";
+  if (status === "break") return "On break";
+  return "Idle";
+}
 
 export function GroupsDashboard({ groupId }: { groupId?: string }) {
   const router = useRouter();
   const { user, configured, loading } = useAuth();
+  const { presenceByUserId, lastSeenByUserId, connection, error: presenceError } =
+    useGroupPresence();
+  const shareSubject = useSyncExternalStore(
+    subscribeShareSubjectWithGroup,
+    getShareSubjectWithGroupSnapshot,
+    getServerShareSubjectWithGroupSnapshot,
+  );
   const activeGroupId = useSyncExternalStore(
     subscribeActiveGroup,
     getActiveGroupSnapshot,
@@ -40,8 +65,14 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
+  const [now, setNow] = useState(0);
   const selectedId = groupId ?? activeGroupId;
   const selected = groups.find((group) => group.id === selectedId) ?? null;
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -251,17 +282,90 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                       </button>
                     </div>
                     <div className="mt-6">
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Members</h4>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Members</h4>
+                        <p role="status" className="text-xs text-slate-400">
+                          {connection === "connected"
+                            ? "Live presence connected"
+                            : connection === "connecting"
+                              ? "Connecting to live presence…"
+                              : connection === "reconnecting"
+                                ? "Reconnecting live presence…"
+                                : "Live presence offline"}
+                        </p>
+                      </div>
+                      {presenceError && (
+                        <p className="mt-2 text-xs text-amber-200">{presenceError}</p>
+                      )}
+                      <label className="mt-4 flex items-start gap-2.5 rounded-xl border border-white/8 bg-white/5 px-3 py-2.5 text-xs text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={shareSubject}
+                          onChange={(event) =>
+                            setShareSubjectWithGroup(event.target.checked)
+                          }
+                          className="mt-0.5 accent-indigo-300"
+                        />
+                        <span>
+                          <span className="block font-medium text-slate-200">
+                            Share subject name with my group
+                          </span>
+                          <span className="mt-1 block text-slate-400">
+                            Off by default. When off, your group sees “Studying”.
+                          </span>
+                        </span>
+                      </label>
                       {members.length === 0 ? (
                         <p className="mt-3 text-sm text-slate-300">No members found.</p>
                       ) : (
                         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                          {members.map((member) => (
-                            <li key={member.user_id} className="rounded-xl border border-white/8 bg-white/5 px-3 py-2.5">
-                              <p className="text-sm font-medium text-slate-100">{member.nickname}</p>
-                              <p className="mt-1 text-xs text-slate-400">Offline · joined {new Date(member.joined_at).toLocaleDateString()}</p>
-                            </li>
-                          ))}
+                          {members.map((member) => {
+                            const live = presenceByUserId[member.user_id];
+                            const lastSeen = lastSeenByUserId[member.user_id];
+                            return (
+                              <li
+                                key={member.user_id}
+                                className={`rounded-xl border border-white/8 bg-white/5 px-3 py-2.5 ${
+                                  live ? "" : "opacity-55"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="text-sm font-medium text-slate-100">
+                                    {member.nickname}
+                                  </p>
+                                  <span
+                                    className={`text-xs ${
+                                      live?.status === "focusing"
+                                        ? "text-emerald-200"
+                                        : live?.status === "break"
+                                          ? "text-amber-200"
+                                          : "text-slate-400"
+                                    }`}
+                                  >
+                                    {live ? presenceLabel(live.status) : "Offline"}
+                                  </span>
+                                </div>
+                                {live ? (
+                                  <p className="mt-1 text-xs text-slate-400">
+                                    {live.phaseStartedAt !== null
+                                      ? `${formatPhaseElapsed(live.phaseStartedAt, now)} in this phase`
+                                      : live.status === "idle"
+                                        ? "Not currently focusing"
+                                        : "Phase time unavailable"}
+                                    {live.status === "focusing" && (
+                                      <> · {live.subjectName ?? "Studying"}</>
+                                    )}
+                                  </p>
+                                ) : (
+                                  <p className="mt-1 text-xs text-slate-400">
+                                    {lastSeen !== undefined
+                                      ? `Last seen ${formatLastSeen(lastSeen, now)}`
+                                      : `Last seen unavailable · joined ${new Date(member.joined_at).toLocaleDateString()}`}
+                                  </p>
+                                )}
+                              </li>
+                            );
+                          })}
                         </ul>
                       )}
                     </div>

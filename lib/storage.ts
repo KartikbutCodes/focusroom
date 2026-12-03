@@ -26,6 +26,7 @@ const STORAGE_KEYS = {
   tone: "focusroom:v1:tone",
   soundSettings: "focusroom:v1:sound-settings",
   activeGroupId: "focusroom:v1:active-group",
+  shareSubjectWithGroup: "focusroom:v1:share-subject-with-group",
 } as const;
 
 const DEFAULT_TONE: FocusTone = "gentle";
@@ -46,6 +47,7 @@ const notesListeners = new Set<Listener>();
 const toneListeners = new Set<Listener>();
 const soundSettingsListeners = new Set<Listener>();
 const activeGroupListeners = new Set<Listener>();
+const shareSubjectListeners = new Set<Listener>();
 
 let timerCache: PersistedTimerState | undefined;
 let examCache: ExamGoal | null | undefined;
@@ -57,6 +59,7 @@ let notesCache: Record<string, SubjectNote> | undefined;
 let toneCache: FocusTone | undefined;
 let soundSettingsCache: SoundSettings | undefined;
 let activeGroupCache: string | null | undefined;
+let shareSubjectCache: boolean | undefined;
 let storageEventBound = false;
 
 function isBrowser(): boolean {
@@ -101,6 +104,9 @@ function ensureStorageListener(): void {
     } else if (event.key === STORAGE_KEYS.activeGroupId) {
       activeGroupCache = undefined;
       activeGroupListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.shareSubjectWithGroup) {
+      shareSubjectCache = undefined;
+      shareSubjectListeners.forEach((listener) => listener());
     }
   });
 }
@@ -496,6 +502,36 @@ export function setActiveGroupId(id: string | null): void {
     writeJson(STORAGE_KEYS.activeGroupId, id);
   }
   activeGroupListeners.forEach((listener) => listener());
+}
+
+// --- Group Subject Sharing ---
+
+export function subscribeShareSubjectWithGroup(
+  listener: Listener,
+): () => void {
+  ensureStorageListener();
+  shareSubjectListeners.add(listener);
+  return () => {
+    shareSubjectListeners.delete(listener);
+  };
+}
+
+export function getShareSubjectWithGroupSnapshot(): boolean {
+  if (shareSubjectCache === undefined) {
+    shareSubjectCache =
+      readJson<boolean>(STORAGE_KEYS.shareSubjectWithGroup) === true;
+  }
+  return shareSubjectCache;
+}
+
+export function getServerShareSubjectWithGroupSnapshot(): boolean {
+  return false;
+}
+
+export function setShareSubjectWithGroup(value: boolean): void {
+  shareSubjectCache = value;
+  writeJson(STORAGE_KEYS.shareSubjectWithGroup, value);
+  shareSubjectListeners.forEach((listener) => listener());
 }
 
 export function getNoteForSubject(subjectId: string): SubjectNote | null {
