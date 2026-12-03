@@ -1,8 +1,13 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: dark;
   --background: #070b1a;
   --foreground: #f4f6fb;
+  --surface: rgba(15, 23, 42, 0.66);
+  --surface-border: rgba(148, 163, 184, 0.15);
+  --accent: #a5b4fc;
+  --accent-glow: rgba(99, 102, 241, 0.14);
 }
 
 @theme inline {
@@ -13,9 +18,26 @@
 }
 
 body {
-  background: var(--background);
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 50% -18rem, var(--accent-glow), transparent 42rem),
+    var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-geist-sans), Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+::selection {
+  color: #fff;
+  background: rgba(99, 102, 241, 0.48);
+}
+
+:where(a, button, input, select, textarea, [role="button"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(a, button, input, select, textarea, [role="button"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 @keyframes star-twinkle {
@@ -182,13 +204,13 @@ body {
 }
 
 .portfolio-shell {
-  --portfolio-bg: #080b18;
-  --portfolio-surface: rgba(15, 23, 42, 0.66);
-  --portfolio-border: rgba(148, 163, 184, 0.17);
+  --portfolio-bg: var(--background);
+  --portfolio-surface: var(--surface);
+  --portfolio-border: var(--surface-border);
   --portfolio-foreground: #f8fafc;
   --portfolio-copy: #d7e0ef;
   --portfolio-muted: #9eacc2;
-  --portfolio-accent: #a5b4fc;
+  --portfolio-accent: var(--accent);
   color: var(--portfolio-foreground);
   background:
     radial-gradient(ellipse at 82% 4%, rgba(99, 102, 241, 0.17), transparent 34rem),
@@ -386,47 +408,6 @@ body {
 @keyframes portfolio-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-
-@media (prefers-color-scheme: light) {
-  .portfolio-shell {
-    --portfolio-bg: #f7f8fc;
-    --portfolio-surface: rgba(255, 255, 255, 0.76);
-    --portfolio-border: rgba(51, 65, 85, 0.13);
-    --portfolio-foreground: #111827;
-    --portfolio-copy: #334155;
-    --portfolio-muted: #5b687c;
-    --portfolio-accent: #4f46e5;
-    background:
-      radial-gradient(ellipse at 82% 4%, rgba(99, 102, 241, 0.12), transparent 34rem),
-      radial-gradient(ellipse at 4% 36%, rgba(14, 165, 233, 0.08), transparent 31rem),
-      var(--portfolio-bg);
-  }
-
-  .portfolio-brand-mark,
-  .portfolio-center-mark {
-    color: #fff;
-  }
-
-  .portfolio-project {
-    background:
-      radial-gradient(ellipse at 90% 8%, rgba(99, 102, 241, 0.1), transparent 55%),
-      var(--portfolio-surface);
-  }
-
-  .portfolio-visual-center {
-    box-shadow: 0 30px 90px rgba(30, 41, 59, 0.12);
-  }
-
-  .site-footer {
-    border-color: rgba(71, 85, 105, 0.15);
-    background: rgba(255, 255, 255, 0.72);
-    color: #64748b;
-  }
-
-  .site-footer-link {
-    color: #334155;
   }
 }
 
