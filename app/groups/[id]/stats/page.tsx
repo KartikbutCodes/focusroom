@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { GroupStatsDashboard } from "@/components/GroupStatsDashboard";
 
 export const metadata: Metadata = {
@@ -6,7 +7,25 @@ export const metadata: Metadata = {
   description: "Weekly focus time and group streak.",
 };
 
-export default async function GroupStatsPage({
+export default function GroupStatsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-slate-950 px-4 py-8 text-sm text-slate-300">
+          Loading group stats…
+        </main>
+      }
+    >
+      <ResolvedGroupStatsPage params={params} />
+    </Suspense>
+  );
+}
+
+async function ResolvedGroupStatsPage({
   params,
 }: {
   params: Promise<{ id: string }>;
