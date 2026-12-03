@@ -70,10 +70,10 @@ export function FocusTimer({
   return (
     <section
       aria-label="Focus timer"
-      className="flex w-full max-w-md flex-col items-center rounded-3xl border border-white/12 bg-slate-950/50 px-6 py-8 shadow-2xl backdrop-blur-xl sm:px-10 sm:py-10"
+      className="flex w-full max-w-md flex-col items-center rounded-3xl border border-white/12 bg-slate-950/50 px-5 py-4 shadow-2xl backdrop-blur-xl sm:px-7 sm:py-5"
     >
       {/* Phase & subject pills */}
-      <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
         <span
           className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-medium tracking-wide uppercase ${
             isFocus
@@ -108,7 +108,7 @@ export function FocusTimer({
         )}
       </div>
 
-      <div className="mb-6 flex w-full flex-wrap items-center justify-center gap-2">
+      <div className="mb-4 flex w-full flex-wrap items-center justify-center gap-2">
         {isFocus &&
           timer.status !== "idle" &&
           hasDistractionActivity && (
@@ -148,7 +148,7 @@ export function FocusTimer({
         </label>
       </div>
 
-      <div className="mb-6 flex w-full flex-wrap items-center justify-center gap-3">
+      <div className="mb-4 flex w-full flex-wrap items-center justify-center gap-3">
         <button
           type="button"
           aria-label={soundSettings.muted ? "Unmute sounds" : "Mute sounds"}
@@ -184,7 +184,7 @@ export function FocusTimer({
       </div>
 
       {/* Circular countdown dial */}
-      <div className="relative flex h-64 w-64 items-center justify-center">
+      <div className="relative flex h-48 w-48 items-center justify-center sm:h-52 sm:w-52">
         <svg
           className="-rotate-90 transform"
           width="256"
@@ -223,7 +223,7 @@ export function FocusTimer({
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <time
             dateTime={`PT${Math.ceil(remainingMs / 1000)}S`}
-            className="font-mono text-6xl font-light tracking-tight text-white tabular-nums"
+            className="font-mono text-4xl font-light tracking-tight text-white sm:text-5xl tabular-nums"
           >
             {formatClock(remainingMs)}
           </time>
@@ -234,7 +234,7 @@ export function FocusTimer({
       </div>
 
       {/* Controls */}
-      <div className="mt-7 flex items-center gap-3">
+      <div className="mt-4 flex items-center gap-3">
         <button
           type="button"
           onClick={isRunning ? onPause : onStart}
@@ -267,7 +267,7 @@ export function FocusTimer({
       <button
         type="button"
         onClick={onSwitchPhase}
-        className="mt-4 text-xs text-slate-300/75 underline-offset-4 transition-colors hover:text-white hover:underline"
+        className="mt-2 text-xs text-slate-300/75 underline-offset-4 transition-colors hover:text-white hover:underline"
       >
         Switch to {isFocus ? "Break" : "Focus"}
       </button>

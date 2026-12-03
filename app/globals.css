@@ -19,6 +19,7 @@
 
 body {
   min-height: 100%;
+  overflow-x: clip;
   background:
     radial-gradient(ellipse at 50% -18rem, var(--accent-glow), transparent 42rem),
     var(--background);

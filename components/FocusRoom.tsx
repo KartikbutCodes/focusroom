@@ -673,9 +673,9 @@ export function FocusRoom() {
     <>
       <SkyBackground palette={skyPalette} />
 
-      <main className="app-page-main relative flex min-h-screen flex-col px-4 py-8 sm:px-6 sm:py-10">
+      <main className="app-page-main relative flex min-h-screen flex-col px-4 py-3 sm:px-6 sm:py-4">
         {/* ── Header ── */}
-        <header className="flex w-full items-center justify-between">
+        <header className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex items-center gap-2.5">
             <span
               aria-hidden="true"
@@ -686,7 +686,7 @@ export function FocusRoom() {
             </h1>
           </div>
 
-          <nav aria-label="Primary navigation" className="flex items-center gap-2">
+          <nav aria-label="Primary navigation" className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {/* Notes toggle — only visible on narrow screens; lg panel is always shown */}
             <button
               type="button"
@@ -714,13 +714,13 @@ export function FocusRoom() {
 
         {/*
          * ── Split layout ──
-         * lg+: two columns — timer on the left, notes panel on the right.
+         * lg+: timer stack on the left, exam countdown and notes on the right.
          * sm/md: single column; notes are in a slide-in drawer.
          */}
-        <div className="mt-8 flex flex-1 flex-col lg:grid lg:grid-cols-[1fr_380px] lg:items-start lg:gap-6 xl:grid-cols-[1fr_440px]">
+        <div className="mt-4 flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6 xl:grid-cols-[1fr_440px]">
 
           {/* ── Left column: timer stack ── */}
-          <div className="flex flex-col items-center gap-5">
+          <div className="flex flex-col items-center gap-3">
             <PresetSelector
               presetId={timer.presetId}
               customDurations={timer.customDurations}
@@ -799,6 +799,13 @@ export function FocusRoom() {
               </p>
             )}
 
+            <footer className="mt-4 text-center text-xs text-slate-300/60">
+              Timer stays accurate in background tabs via timestamps.
+            </footer>
+          </div>
+
+          {/* ── Right column / drawer: notes panel ── */}
+          <div className="contents lg:flex lg:flex-col lg:gap-4">
             <ExamCountdown
               goal={hydrated ? examGoal : null}
               countdown={countdown}
@@ -806,20 +813,14 @@ export function FocusRoom() {
               onSaveGoal={handleSaveGoal}
               onClearGoal={handleClearGoal}
             />
-
-            <footer className="mt-4 text-center text-xs text-slate-300/60">
-              Timer stays accurate in background tabs via timestamps.
-            </footer>
+            <NotesPanel
+              subjectId={hydrated ? selectedSubjectId : null}
+              subjectName={selectedSubject?.name ?? "No subject"}
+              subjectColor={selectedSubject?.color ?? "#94a3b8"}
+              isOpen={notesOpen}
+              onClose={() => setNotesOpen(false)}
+            />
           </div>
-
-          {/* ── Right column / drawer: notes panel ── */}
-          <NotesPanel
-            subjectId={hydrated ? selectedSubjectId : null}
-            subjectName={selectedSubject?.name ?? "No subject"}
-            subjectColor={selectedSubject?.color ?? "#94a3b8"}
-            isOpen={notesOpen}
-            onClose={() => setNotesOpen(false)}
-          />
         </div>
       </main>
     </>
