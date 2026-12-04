@@ -18,8 +18,6 @@ interface AmbientLayerGraph {
   gain: GainNode;
   filter: BiquadFilterNode;
   source: AudioBufferSourceNode;
-  modulation?: OscillatorNode;
-  modulationGain?: GainNode;
 }
 
 interface AmbientGraph {
@@ -48,31 +46,81 @@ const FILTER_SETTINGS: Record<
   AmbientLayerId,
   { type: BiquadFilterType; frequency: number; q: number }
 > = {
-  rain: { type: "lowpass", frequency: 5200, q: 0.6 },
-  brownNoise: { type: "lowpass", frequency: 320, q: 0.7 },
-  fireplace: { type: "bandpass", frequency: 740, q: 0.8 },
-  wind: { type: "lowpass", frequency: 720, q: 0.45 },
-  cafe: { type: "bandpass", frequency: 1150, q: 0.45 },
+  rain: { type: "lowpass", frequency: 3600, q: 0.6 },
+  brownNoise: { type: "lowpass", frequency: 260, q: 0.7 },
+  fireplace: { type: "bandpass", frequency: 1050, q: 1.1 },
+  wind: { type: "lowpass", frequency: 380, q: 0.45 },
+  cafe: { type: "bandpass", frequency: 760, q: 0.45 },
 };
 
 function createNoiseBuffer(
   context: AudioContext,
   layer: AmbientLayerId,
 ): AudioBuffer {
-  const length = context.sampleRate * 2;
+  const durationSeconds = 8;
+  const length = context.sampleRate * durationSeconds;
   const buffer = context.createBuffer(1, length, context.sampleRate);
   const samples = buffer.getChannelData(0);
   let brownSample = 0;
+  let softNoise = 0;
+  let crackle = 0;
+  let crackleDecay = 1;
+  let rainDrop = 0;
+  let rainDropDecay = 1;
 
   for (let index = 0; index < length; index += 1) {
     const whiteSample = Math.random() * 2 - 1;
-    if (layer === "brownNoise") {
+    const time = index / context.sampleRate;
+    let sample: number;
+
+    if (layer === "rain") {
+      softNoise = softNoise * 0.97 + whiteSample * 0.03;
+      if (Math.random() < 5 / context.sampleRate) {
+        rainDrop = (Math.random() * 2 - 1) * (0.45 + Math.random() * 0.35);
+        rainDropDecay = Math.exp(
+          -1 / (context.sampleRate * (0.002 + Math.random() * 0.004)),
+        );
+      }
+      rainDrop *= rainDropDecay;
+      sample = whiteSample * 0.12 + softNoise * 1.8 + rainDrop;
+    } else if (layer === "brownNoise") {
       brownSample = (brownSample + 0.025 * whiteSample) / 1.025;
-      samples[index] = brownSample * 3.5;
+      sample = brownSample * 5;
+    } else if (layer === "fireplace") {
+      if (Math.random() < 2.5 / context.sampleRate) {
+        crackle = (Math.random() * 2 - 1) * (0.5 + Math.random() * 0.5);
+        crackleDecay = Math.exp(
+          -1 / (context.sampleRate * (0.0015 + Math.random() * 0.006)),
+        );
+      }
+      crackle *= crackleDecay;
+      sample = whiteSample * 0.025 + crackle;
+    } else if (layer === "wind") {
+      brownSample = (brownSample + 0.018 * whiteSample) / 1.018;
+      const swell =
+        0.68 + 0.24 * Math.sin((2 * Math.PI * time) / durationSeconds);
+      sample = brownSample * 5 * swell;
     } else {
-      samples[index] = whiteSample;
+      softNoise = softNoise * 0.96 + whiteSample * 0.04;
+      const murmur =
+        0.55 +
+        0.2 * Math.sin(2 * Math.PI * 0.25 * time) +
+        0.12 * Math.sin(2 * Math.PI * 0.5 * time + 0.8) +
+        0.08 * Math.sin(2 * Math.PI * 0.75 * time + 2);
+      sample = softNoise * 3.4 * murmur;
     }
+    samples[index] = sample;
   }
+
+  let peak = 0;
+  for (let index = 0; index < length; index += 1) {
+    peak = Math.max(peak, Math.abs(samples[index]));
+  }
+  const scale = peak > 0.85 ? 0.85 / peak : 1;
+  for (let index = 0; index < length; index += 1) {
+    samples[index] *= scale;
+  }
+
   return buffer;
 }
 
@@ -103,19 +151,7 @@ function createAmbientGraph(
     gain.connect(master);
     source.start();
 
-    const layer: AmbientLayerGraph = { gain, filter, source };
-    if (id === "fireplace") {
-      const modulation = context.createOscillator();
-      const modulationGain = context.createGain();
-      modulation.frequency.value = 4.2;
-      modulationGain.gain.value = 0.08;
-      modulation.connect(modulationGain);
-      modulationGain.connect(gain.gain);
-      modulation.start();
-      layer.modulation = modulation;
-      layer.modulationGain = modulationGain;
-    }
-    layers[id] = layer;
+    layers[id] = { gain, filter, source };
   }
 
   return { context, master, layers };
@@ -194,12 +230,9 @@ export function AmbientSoundMixer({
         for (const layer of Object.values(graph.layers)) {
           try {
             layer.source.stop();
-            layer.modulation?.stop();
             layer.source.disconnect();
             layer.filter.disconnect();
             layer.gain.disconnect();
-            layer.modulation?.disconnect();
-            layer.modulationGain?.disconnect();
           } catch {
             // Nodes can already be stopped if the audio context was closed.
           }
@@ -238,9 +271,15 @@ export function AmbientSoundMixer({
   }
 
   return (
-    <details className="w-full max-w-md rounded-2xl border border-white/12 bg-slate-950/45 p-3 text-slate-200 backdrop-blur-xl">
-      <summary className="cursor-pointer rounded-lg text-xs font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
-        Ambient sounds
+    <details
+      open
+      className="w-full max-w-md rounded-2xl border border-white/12 bg-slate-950/45 p-3 text-slate-200 backdrop-blur-xl"
+    >
+      <summary className="cursor-pointer rounded-lg text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
+        <span>Ambient sounds</span>
+        <span className="ml-2 text-xs font-normal text-slate-400">
+          Blend a quiet background for focus
+        </span>
       </summary>
       <div className="mt-3 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
