@@ -539,9 +539,9 @@ body {
 .app-page-title {
   width: fit-content;
   color: transparent;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-weight: 800;
-  letter-spacing: -0.085em;
+  font-family: var(--font-geist-sans), Inter, ui-sans-serif, system-ui, sans-serif;
+  font-weight: 760;
+  letter-spacing: -0.055em;
   text-transform: uppercase;
   background: linear-gradient(105deg, #f8fff9 4%, #bbf7d0 44%, #4df2a1 82%, #5eead4 100%);
   background-size: 180% 100%;
@@ -565,6 +565,21 @@ body {
   background-color: rgba(16, 185, 129, 0.13);
   color: #f1fff6;
   transform: translateY(-1px);
+}
+
+.app-page-main :where(button, a[role="button"]) {
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .app-page-main button[class*="rounded-"]:not(:disabled):not(.app-primary-button):hover,
+  .app-page-main a[role="button"][class*="rounded-"]:hover {
+    border-color: rgba(77, 242, 161, 0.42);
+    box-shadow: 0 8px 22px rgba(4, 120, 87, 0.16), inset 0 1px rgba(219, 255, 234, 0.08);
+    transform: translateY(-1px);
+  }
 }
 
 .app-page-main :where(section, aside, article, form, div)[class*="rounded-"][class*="bg-slate-950/"],
@@ -667,6 +682,10 @@ body > div textarea {
 .app-page-main [class*="text-indigo-"] { color: #b9f7d1; }
 .app-page-main [class*="ring-white/"] { --tw-ring-color: rgba(77, 242, 161, 0.34); }
 .app-page-main [class*="accent-indigo-"] { accent-color: #4df2a1; }
+.app-page-main [class*="bg-indigo-300"][class*="shadow-"] {
+  background-color: #4df2a1;
+  box-shadow: 0 0 14px rgba(77, 242, 161, 0.65);
+}
 
 .app-page-main header :where(span[class~="h-2.5"]) {
   background-color: #4df2a1;
@@ -837,9 +856,9 @@ body > div textarea {
 }
 
 .app-page-main header h1:not(.app-page-title) {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-weight: 750;
-  letter-spacing: -0.06em;
+  font-family: var(--font-geist-sans), Inter, ui-sans-serif, system-ui, sans-serif;
+  font-weight: 760;
+  letter-spacing: -0.045em;
   text-transform: uppercase;
 }
 

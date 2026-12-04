@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { ExamCountdownSnapshot, SkyPalette } from "@/lib/sky";
+import type { ExamCountdownSnapshot } from "@/lib/sky";
 import type { ExamGoal } from "@/lib/types";
 
 interface ExamCountdownProps {
   goal: ExamGoal | null;
   countdown: ExamCountdownSnapshot;
-  palette: SkyPalette;
   onSaveGoal: (goal: ExamGoal) => void;
   onClearGoal: () => void;
 }
@@ -15,7 +14,6 @@ interface ExamCountdownProps {
 export function ExamCountdown({
   goal,
   countdown,
-  palette,
   onSaveGoal,
   onClearGoal,
 }: ExamCountdownProps) {
@@ -57,12 +55,9 @@ export function ExamCountdown({
         <div className="flex items-center justify-between gap-4">
           {countdown.hasGoal && goal ? (
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="truncate text-sm font-medium text-white">
+              <div className="min-w-0">
+                <span className="truncate text-sm font-semibold tracking-tight text-white">
                   {goal.name}
-                </span>
-                <span className="shrink-0 rounded-full border border-white/10 bg-white/8 px-2 py-0.5 text-[10px] tracking-wide text-slate-300 uppercase">
-                  {palette.stageLabel}
                 </span>
               </div>
 

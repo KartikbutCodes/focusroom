@@ -816,7 +816,6 @@ export function FocusRoom() {
             <ExamCountdown
               goal={hydrated ? examGoal : null}
               countdown={countdown}
-              palette={skyPalette}
               onSaveGoal={handleSaveGoal}
               onClearGoal={handleClearGoal}
             />
