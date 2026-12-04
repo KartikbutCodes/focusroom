@@ -242,7 +242,7 @@ export function FocusRoom() {
     if (focusReturnMessage === null) return;
     const timeoutId = window.setTimeout(
       () => setFocusReturnMessage(null),
-      8_000,
+      12_000,
     );
     return () => window.clearTimeout(timeoutId);
   }, [focusReturnMessage]);
@@ -791,12 +791,19 @@ export function FocusRoom() {
             )}
 
             {focusReturnMessage !== null && (
-              <p
-                role="status"
-                className="rounded-full border border-emerald-200/15 bg-slate-950/60 px-4 py-1.5 text-xs text-emerald-100 backdrop-blur-md"
-              >
-                {focusReturnMessage}
-              </p>
+              <div role="status" className="focus-return-message">
+                <p>{focusReturnMessage}</p>
+                <button
+                  type="button"
+                  className="focus-return-dismiss"
+                  aria-label="Dismiss distraction message"
+                  onClick={() => setFocusReturnMessage(null)}
+                >
+                  <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                    <path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
+                </button>
+              </div>
             )}
 
             <footer className="mt-4 text-center text-xs text-slate-300/60">
