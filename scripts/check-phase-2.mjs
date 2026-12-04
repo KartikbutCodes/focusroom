@@ -1,8 +1,4 @@
 import assert from "node:assert/strict";
-import {
-  DEFAULT_AMBIENT_SOUND_SETTINGS,
-  normalizeAmbientSoundSettings,
-} from "../lib/ambient-sound.ts";
 import { computeBestStreak } from "../lib/stats.ts";
 import { getThemeUnlock, isNightInLocalTime } from "../lib/themes.ts";
 
@@ -61,20 +57,4 @@ function session(date, completed = true) {
   assert.equal(isNightInLocalTime(Number.NaN), true);
 }
 
-// Missing values from an older or partial settings record get safe defaults.
-{
-  assert.deepEqual(normalizeAmbientSoundSettings(null), DEFAULT_AMBIENT_SOUND_SETTINGS);
-  const normalized = normalizeAmbientSoundSettings({
-    masterVolume: 2,
-    muted: true,
-    layers: { rain: -1, brownNoise: Number.NaN },
-  });
-  assert.equal(normalized.masterVolume, 1);
-  assert.equal(normalized.muted, true);
-  assert.equal(normalized.layers.rain, 0);
-  assert.equal(normalized.layers.brownNoise, DEFAULT_AMBIENT_SOUND_SETTINGS.layers.brownNoise);
-  assert.equal(normalized.layers.cafe, DEFAULT_AMBIENT_SOUND_SETTINGS.layers.cafe);
-  assert.equal(normalized.autoStartWithFocus, false);
-}
-
-console.log("Phase 2 checks passed.");
+console.log("Theme checks passed.");

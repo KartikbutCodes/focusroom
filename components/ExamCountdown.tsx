@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ExamCountdownSnapshot } from "@/lib/sky";
 import type { ExamGoal } from "@/lib/types";
+import { ExamCalendarImport } from "@/components/ExamCalendarImport";
 
 interface ExamCountdownProps {
   goal: ExamGoal | null;
@@ -172,6 +173,13 @@ export function ExamCountdown({
               Save
             </button>
           </div>
+          <ExamCalendarImport onUseEvent={(event) => {
+            setName(event.name);
+            setTargetDate(event.targetDate);
+            setTargetTime(event.targetTime);
+            onSaveGoal(event);
+            setIsEditing(false);
+          }} />
         </form>
       )}
     </section>

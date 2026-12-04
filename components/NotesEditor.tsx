@@ -206,6 +206,10 @@ export function NotesEditor({ subjectId, subjectName, subjectColor }: Props) {
         </div>
       </div>
 
+      <p className="text-[10px] leading-relaxed text-slate-400">
+        Make break flashcards with one per line: <code className="text-indigo-200">term :: definition</code>
+      </p>
+
       {/* Storage error banner */}
       {storageError && (
         <div

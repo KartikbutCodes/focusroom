@@ -11,12 +11,14 @@ import {
 import { AccountMenu } from "@/components/AccountMenu";
 import { useAuth } from "@/components/AuthProvider";
 import { DailyGoalRing } from "@/components/DailyGoalRing";
+import { BreakFlashcards } from "@/components/BreakFlashcards";
 import { ExamCountdown } from "@/components/ExamCountdown";
 import {
   FocusCompletionDialog,
   type IntentionResult,
 } from "@/components/FocusCompletionDialog";
 import { FocusTimer } from "@/components/FocusTimer";
+import { SessionShareDialog } from "@/components/SessionShareDialog";
 import { useGroupPresence } from "@/components/GroupPresenceProvider";
 import { NotesPanel } from "@/components/NotesPanel";
 import { PresetSelector } from "@/components/PresetSelector";
@@ -50,7 +52,6 @@ import {
 } from "@/lib/focus-tracking";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
 import { useStudyTheme } from "@/hooks/useStudyTheme";
-import { AmbientSoundMixer } from "@/components/AmbientSoundMixer";
 import { ThemePicker } from "@/components/ThemePicker";
 import {
   appendSessions,
@@ -71,8 +72,6 @@ import {
   getServerTimerSnapshot,
   getServerToneSnapshot,
   getServerSoundSettingsSnapshot,
-  getAmbientSoundSettingsSnapshot,
-  getServerAmbientSoundSettingsSnapshot,
   getServerSessionsSnapshot,
   getSubjectsSnapshot,
   getSessionsSnapshot,
@@ -81,13 +80,13 @@ import {
   getWakeLockSettingSnapshot,
   getToneSnapshot,
   getTimerSnapshot,
+  setActiveGroupId,
   leaveJoinedGroupSession,
   saveExamGoal,
   saveDailyGoalMinutes,
   saveWakeLockSetting,
   saveTimerState,
   saveSoundSettings,
-  saveAmbientSoundSettings,
   saveTone,
   setSelectedSubjectId,
   subscribeExam,
@@ -98,7 +97,6 @@ import {
   subscribeTimer,
   subscribeTone,
   subscribeSoundSettings,
-  subscribeAmbientSoundSettings,
   subscribeWakeLockSetting,
   subscribeSessions,
   updateSubject,
@@ -109,7 +107,11 @@ import {
   getServerActiveGroupSnapshot,
   subscribeActiveGroup,
 } from "@/lib/storage";
-import { recordGroupSession } from "@/lib/groups";
+import {
+  groupErrorMessage,
+  listStudyGroups,
+  recordGroupSession,
+} from "@/lib/groups";
 import {
   advanceTimerIfElapsed,
   buildInterruptedSession,
@@ -231,6 +233,8 @@ export function FocusRoom() {
   // `now` stays null until the first client timer callback so prerender/hydration stays deterministic.
   const [now, setNow] = useState<number | null>(null);
   const [lastSavedNotice, setLastSavedNotice] = useState<string | null>(null);
+  const [shareSession, setShareSession] = useState<{ session: StudySession; streakDays: number } | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [groupSyncNotice, setGroupSyncNotice] = useState<string | null>(null);
   const [focusReturnMessage, setFocusReturnMessage] = useState<string | null>(
     null,
@@ -261,11 +265,6 @@ export function FocusRoom() {
     subscribeSoundSettings,
     getSoundSettingsSnapshot,
     getServerSoundSettingsSnapshot,
-  );
-  const ambientSoundSettings = useSyncExternalStore(
-    subscribeAmbientSoundSettings,
-    getAmbientSoundSettingsSnapshot,
-    getServerAmbientSoundSettingsSnapshot,
   );
   const studyTheme = useStudyTheme();
   const toneRef = useRef(tone);
@@ -437,26 +436,33 @@ export function FocusRoom() {
         void recordGroupSession({
           id: session.id,
           group_id: activeGroupId,
-          user_id: user.id,
           started_at: new Date(session.startedAt).toISOString(),
           focused_ms: session.actualFocusedMs,
           completed: session.completed,
-          distractions: session.distractions ?? null,
-          away_ms: session.awayMs ?? null,
-        }).then((result) => {
-          if (!result.success && result.rejected) {
-            setGroupSyncNotice(
-              "Session saved locally, but skipped for group stats (rejected as invalid or too old).",
-            );
-          } else if (!result.success) {
-            setGroupSyncNotice(
-              "Group stats couldn’t sync. Your session is saved locally.",
-            );
-          } else if (result.metricsAvailable === false) {
-            setGroupSyncNotice(
-              "Group focus stats synced. Apply the latest Supabase migration to share distraction details.",
-            );
+        }).then(async (result) => {
+          if (result.success) return;
+
+          if (result.permissionDenied) {
+            try {
+              const groups = await listStudyGroups();
+              if (!groups.some((group) => group.id === activeGroupId)) {
+                if (getActiveGroupSnapshot() === activeGroupId) {
+                  setActiveGroupId(null);
+                }
+                setGroupSyncNotice("You're no longer in that group.");
+                return;
+              }
+            } catch (membershipError: unknown) {
+              setGroupSyncNotice(
+                `Group stats couldn't sync: ${result.error ?? "The server rejected the request."} Membership couldn't be checked: ${groupErrorMessage(membershipError)}`,
+              );
+              return;
+            }
           }
+
+          setGroupSyncNotice(
+            `Group stats couldn't sync: ${result.error ?? "The server returned no error message."}`,
+          );
         });
       }
     },
@@ -518,6 +524,7 @@ export function FocusRoom() {
     function recordSavedNotice(saved: StudySession[]) {
       const last = saved[saved.length - 1];
       if (!last) return;
+      if (!last.completed) setShareSession(null);
       const subj = getSubjectsSnapshot().find((s) => s.id === last.subjectId);
       const label = subj?.name ?? "Deleted subject";
       const statusText = last.completed ? "completed" : "stopped";
@@ -579,6 +586,10 @@ export function FocusRoom() {
           sessionsAfter,
           currentNow,
         );
+        const latestCompleted = [...saved].reverse().find((session) => session.completed);
+        if (latestCompleted) {
+          setShareSession({ session: latestCompleted, streakDays: streakAfter.currentStreak });
+        }
         const focusedMsAfter =
           focusedMsBefore +
           saved.reduce((total, session) => total + session.actualFocusedMs, 0);
@@ -829,6 +840,8 @@ export function FocusRoom() {
     const currentNow = Date.now();
     setNow(currentNow);
     setLastSavedNotice(null);
+    setShareSession(null);
+    setShareOpen(false);
     setGroupSyncNotice(null);
     setFocusReturnMessage(null);
 
@@ -1284,22 +1297,15 @@ export function FocusRoom() {
               onSwitchPhase={handleSwitchPhase}
             />
 
+            {hydrated && timer.phase === "break" && timer.status !== "idle" && (
+              <BreakFlashcards subjectId={selectedSubjectId} subjectName={selectedSubject?.name ?? "Current subject"} breakStartedAt={timer.startedAt} />
+            )}
+
             {!zenMode && hydrated && (
               <DailyGoalRing
                 progress={dailyGoalProgress}
                 goalMinutes={dailyGoalMinutes}
                 onGoalChange={handleDailyGoalChange}
-              />
-            )}
-
-            {!zenMode && (
-              <AmbientSoundMixer
-                settings={ambientSoundSettings}
-                globalSoundSettings={soundSettings}
-                focusRunning={
-                  timer.status === "running" && timer.phase === "focus"
-                }
-                onSettingsChange={saveAmbientSoundSettings}
               />
             )}
 
@@ -1346,12 +1352,10 @@ export function FocusRoom() {
             )}
 
             {!zenMode && lastSavedNotice && (
-              <p
-                role="status"
-                className="rounded-full border border-white/12 bg-slate-950/60 px-4 py-1.5 text-xs text-slate-200 backdrop-blur-md"
-              >
-                {lastSavedNotice}
-              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/12 bg-slate-950/60 px-4 py-2 text-xs text-slate-200 backdrop-blur-md">
+                <p role="status">{lastSavedNotice}</p>
+                {shareSession && <button type="button" onClick={() => setShareOpen(true)} className="rounded-full border border-indigo-200/20 bg-indigo-300/15 px-3 py-1.5 font-medium text-indigo-100 hover:bg-indigo-300/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-200">Share session</button>}
+              </div>
             )}
 
             {!zenMode && groupSyncNotice && (
@@ -1412,6 +1416,14 @@ export function FocusRoom() {
         <FocusCompletionDialog
           intention={pendingIntentionSessions[0].intention ?? ""}
           onChoose={handleIntentionResult}
+        />
+      )}
+      {shareOpen && shareSession && (
+        <SessionShareDialog
+          session={shareSession.session}
+          streakDays={shareSession.streakDays}
+          subjectName={getSubjectsSnapshot().find((subject) => subject.id === shareSession.session.subjectId)?.name ?? null}
+          onClose={() => setShareOpen(false)}
         />
       )}
     </>

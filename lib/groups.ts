@@ -18,12 +18,9 @@ export interface GroupMember {
 export interface GroupSessionInsert {
   id: string;
   group_id: string;
-  user_id: string;
   started_at: string;
   focused_ms: number;
   completed: boolean;
-  distractions: number | null;
-  away_ms: number | null;
 }
 
 export interface GroupSessionRow {
@@ -43,8 +40,8 @@ export interface GroupSessionsResult {
 export interface GroupSessionWriteResult {
   success: boolean;
   rejected?: boolean;
+  permissionDenied?: boolean;
   error?: string;
-  metricsAvailable?: boolean;
 }
 
 export function groupErrorMessage(error: unknown): string {
@@ -286,16 +283,86 @@ function getErrorCode(error: unknown): string {
   return typeof record?.code === "string" ? record.code : "";
 }
 
-function getErrorMessageText(error: unknown): string {
+function getErrorMessage(error: unknown): string {
   const record =
     typeof error === "object" && error !== null
       ? (error as Record<string, unknown>)
       : null;
-  return typeof record?.message === "string"
-    ? record.message.toLowerCase()
-    : error instanceof Error
-      ? error.message.toLowerCase()
-      : "";
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  return typeof record?.message === "string" ? record.message : "";
+}
+
+function getErrorMessageText(error: unknown): string {
+  return getErrorMessage(error).toLowerCase();
+}
+
+function getHttpStatus(error: unknown): number | null {
+  if (typeof error !== "object" || error === null) return null;
+  const record = error as Record<string, unknown>;
+  const context =
+    typeof record.context === "object" && record.context !== null
+      ? (record.context as Record<string, unknown>)
+      : null;
+  const response =
+    typeof record.response === "object" && record.response !== null
+      ? (record.response as Record<string, unknown>)
+      : null;
+
+  for (const value of [
+    record.status,
+    record.statusCode,
+    context?.status,
+    response?.status,
+  ]) {
+    const status =
+      typeof value === "number"
+        ? value
+        : typeof value === "string"
+          ? Number(value)
+          : Number.NaN;
+    if (Number.isInteger(status) && status >= 100 && status <= 599) {
+      return status;
+    }
+  }
+  return null;
+}
+
+function isPermissionDenied(
+  error: unknown,
+  responseStatus = getHttpStatus(error),
+): boolean {
+  return getErrorCode(error) === "42501" || responseStatus === 403;
+}
+
+function isNetworkError(error: unknown): boolean {
+  const record =
+    typeof error === "object" && error !== null
+      ? (error as Record<string, unknown>)
+      : null;
+  const code = getErrorCode(error);
+  if (
+    typeof record?.name === "string" &&
+    record.name === "TypeError"
+  ) {
+    return true;
+  }
+  if (/^(ECONN|ETIMEDOUT|EAI_AGAIN|ENET)/i.test(code)) return true;
+  return /failed to fetch|fetch failed|network error|network request failed|connection (?:reset|refused|timed out)/i.test(
+    getErrorMessage(error),
+  );
+}
+
+function shouldRetryGroupSessionError(
+  error: unknown,
+  responseStatus = getHttpStatus(error),
+): boolean {
+  const status = responseStatus;
+  if (status === 0) return true;
+  if (status !== null) {
+    return status === 408 || status === 429 || status >= 500;
+  }
+  return isNetworkError(error);
 }
 
 function isDuplicateKeyError(error: unknown): boolean {
@@ -327,6 +394,7 @@ export async function recordGroupSession(
   session: GroupSessionInsert,
 ): Promise<GroupSessionWriteResult> {
   let lastError: unknown = new Error("The group session could not be saved.");
+  let lastHttpStatus: number | null = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const client = getSupabaseBrowserClient();
@@ -336,45 +404,36 @@ export async function recordGroupSession(
           error: "Supabase is not configured.",
         };
       }
-      const { error } = await client.from("group_sessions").insert(session);
+      const { error, status } = await client
+        .from("group_sessions")
+        .insert(session);
       if (!error || isDuplicateKeyError(error)) {
-        return { success: true, metricsAvailable: true };
-      }
-      if (isMissingDistractionMetricsColumn(error)) {
-        const { error: legacyError } = await client
-          .from("group_sessions")
-          .insert({
-            id: session.id,
-            group_id: session.group_id,
-            user_id: session.user_id,
-            started_at: session.started_at,
-            focused_ms: session.focused_ms,
-            completed: session.completed,
-          });
-        if (!legacyError || isDuplicateKeyError(legacyError)) {
-          return { success: true, metricsAvailable: false };
-        }
-        if (isRejectedRowError(legacyError)) {
-          return {
-            success: false,
-            rejected: true,
-            error: groupErrorMessage(legacyError),
-          };
-        }
-        lastError = legacyError;
-        continue;
+        return { success: true };
       }
       if (isRejectedRowError(error)) {
         return {
           success: false,
           rejected: true,
-          error: groupErrorMessage(error),
+          error: getErrorMessage(error) || groupErrorMessage(error),
         };
       }
       lastError = error;
+      lastHttpStatus = status;
+      if (attempt === 0 && shouldRetryGroupSessionError(error, status)) continue;
+      break;
     } catch (error: unknown) {
       lastError = error;
+      lastHttpStatus = getHttpStatus(error);
+      if (attempt === 0 && shouldRetryGroupSessionError(error)) continue;
+      break;
     }
   }
-  return { success: false, error: groupErrorMessage(lastError) };
+  const code = getErrorCode(lastError);
+  const message = getErrorMessage(lastError);
+  console.error({ code, message });
+  return {
+    success: false,
+    permissionDenied: isPermissionDenied(lastError, lastHttpStatus),
+    error: message || groupErrorMessage(lastError),
+  };
 }

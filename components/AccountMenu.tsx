@@ -1,8 +1,10 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { deriveProgressBadges } from "@/lib/progress";
+import { getBadgeTitleSnapshot, getSessionsSnapshot, getServerBadgeTitleSnapshot, getServerSessionsSnapshot, subscribeBadgeTitle, subscribeSessions } from "@/lib/storage";
 
 interface PopupPosition {
   top: number;
@@ -21,6 +23,11 @@ export function AccountMenu() {
     signOut,
     saveNickname,
   } = useAuth();
+  const selectedBadgeTitle = useSyncExternalStore(subscribeBadgeTitle, getBadgeTitleSnapshot, getServerBadgeTitleSnapshot);
+  const sessions = useSyncExternalStore(subscribeSessions, getSessionsSnapshot, getServerSessionsSnapshot);
+  const selectedBadge = selectedBadgeTitle
+    ? deriveProgressBadges(sessions).find((badge) => badge.id === selectedBadgeTitle && badge.earned)
+    : undefined;
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"login" | "signup" | "guest">("login");
   const [email, setEmail] = useState("");
@@ -372,6 +379,7 @@ export function AccountMenu() {
               <span className="max-w-32 truncate font-semibold text-white">
                 {loginName}
               </span>
+              {selectedBadge && <span className="max-w-32 truncate text-[9px] font-medium text-indigo-200">{selectedBadge.title}</span>}
             </span>
             <svg
               aria-hidden="true"

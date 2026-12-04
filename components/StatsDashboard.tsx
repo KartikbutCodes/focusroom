@@ -7,6 +7,9 @@ import { DailyGoalRing } from "@/components/DailyGoalRing";
 import { StatsSummaryCards } from "@/components/StatsSummaryCards";
 import { SubjectHoursChart } from "@/components/SubjectHoursChart";
 import { WeeklyActivityChart } from "@/components/WeeklyActivityChart";
+import { BadgeCollection } from "@/components/BadgeCollection";
+import { DataTools } from "@/components/DataTools";
+import { deriveProgressBadges } from "@/lib/progress";
 import { useStudyTheme } from "@/hooks/useStudyTheme";
 import { computeExamCountdown, computeSkyPalette } from "@/lib/sky";
 import {
@@ -26,6 +29,10 @@ import {
   getServerSubjectsSnapshot,
   getSessionsSnapshot,
   getSubjectsSnapshot,
+  getBadgeTitleSnapshot,
+  getServerBadgeTitleSnapshot,
+  subscribeBadgeTitle,
+  saveBadgeTitle,
   subscribeExam,
   subscribeDailyGoal,
   subscribeSessions,
@@ -61,6 +68,7 @@ export function StatsDashboard() {
     getDailyGoalMinutesSnapshot,
     getServerDailyGoalMinutesSnapshot,
   );
+  const badgeTitle = useSyncExternalStore(subscribeBadgeTitle, getBadgeTitleSnapshot, getServerBadgeTitleSnapshot);
 
   const [now, setNow] = useState<number | null>(null);
 
@@ -170,6 +178,8 @@ export function StatsDashboard() {
                 <WeeklyActivityChart days={last7Days} />
               </>
             )}
+            <BadgeCollection badges={deriveProgressBadges(activeSessions)} selectedTitle={badgeTitle} onSelectTitle={saveBadgeTitle} />
+            <DataTools subjects={activeSubjects} />
           </div>
         )}
       </main>

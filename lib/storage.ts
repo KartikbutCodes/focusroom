@@ -1,11 +1,6 @@
 import { createInitialTimerState } from "./timer";
-import {
-  DEFAULT_AMBIENT_SOUND_SETTINGS,
-  normalizeAmbientSoundSettings,
-} from "./ambient-sound";
 import type {
   ExamGoal,
-  AmbientSoundSettings,
   FocusTone,
   JoinedGroupSession,
   PersistedTimerState,
@@ -15,6 +10,8 @@ import type {
   Subject,
   SubjectNote,
 } from "./types";
+import type { BadgeId } from "./progress";
+import type { BackupData } from "./backup";
 
 /**
  * Single storage abstraction for Focusroom.
@@ -38,8 +35,8 @@ const STORAGE_KEYS = {
   defaultSubjectCreated: "focusroom:v1:default-subject-created",
   dailyGoalMinutes: "focusroom:v1:daily-goal-minutes",
   keepScreenAwake: "focusroom:v1:keep-screen-awake",
-  ambientSoundSettings: "focusroom:v1:ambient-sound-settings",
   studyTheme: "focusroom:v1:study-theme",
+  badgeTitle: "focusroom:v1:badge-title",
 } as const;
 
 const DEFAULT_TONE: FocusTone = "gentle";
@@ -66,8 +63,8 @@ const shareSubjectListeners = new Set<Listener>();
 const joinedGroupSessionListeners = new Set<Listener>();
 const dailyGoalListeners = new Set<Listener>();
 const wakeLockSettingListeners = new Set<Listener>();
-const ambientSoundListeners = new Set<Listener>();
 const studyThemeListeners = new Set<Listener>();
+const badgeTitleListeners = new Set<Listener>();
 
 let timerCache: PersistedTimerState | undefined;
 let examCache: ExamGoal | null | undefined;
@@ -83,8 +80,8 @@ let shareSubjectCache: boolean | undefined;
 let joinedGroupSessionCache: JoinedGroupSession | null | undefined;
 let dailyGoalCache: number | undefined;
 let wakeLockSettingCache: boolean | undefined;
-let ambientSoundCache: AmbientSoundSettings | undefined;
 let studyThemeCache: StudyThemeId | undefined;
+let badgeTitleCache: BadgeId | null | undefined;
 let storageEventBound = false;
 
 function isBrowser(): boolean {
@@ -153,12 +150,12 @@ function ensureStorageListener(): void {
     } else if (event.key === STORAGE_KEYS.keepScreenAwake) {
       wakeLockSettingCache = undefined;
       wakeLockSettingListeners.forEach((listener) => listener());
-    } else if (event.key === STORAGE_KEYS.ambientSoundSettings) {
-      ambientSoundCache = undefined;
-      ambientSoundListeners.forEach((listener) => listener());
     } else if (event.key === STORAGE_KEYS.studyTheme) {
       studyThemeCache = undefined;
       studyThemeListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.badgeTitle) {
+      badgeTitleCache = undefined;
+      badgeTitleListeners.forEach((listener) => listener());
     }
   });
 }
@@ -621,37 +618,6 @@ export function saveSoundSettings(settings: SoundSettings): void {
   soundSettingsListeners.forEach((listener) => listener());
 }
 
-export function subscribeAmbientSoundSettings(listener: Listener): () => void {
-  ensureStorageListener();
-  ambientSoundListeners.add(listener);
-  return () => {
-    ambientSoundListeners.delete(listener);
-  };
-}
-
-export function getAmbientSoundSettingsSnapshot(): AmbientSoundSettings {
-  if (ambientSoundCache === undefined) {
-    ambientSoundCache = normalizeAmbientSoundSettings(
-      readJson<Partial<AmbientSoundSettings>>(
-        STORAGE_KEYS.ambientSoundSettings,
-      ),
-    );
-  }
-  return ambientSoundCache;
-}
-
-export function getServerAmbientSoundSettingsSnapshot(): AmbientSoundSettings {
-  return DEFAULT_AMBIENT_SOUND_SETTINGS;
-}
-
-export function saveAmbientSoundSettings(
-  settings: AmbientSoundSettings,
-): void {
-  ambientSoundCache = normalizeAmbientSoundSettings(settings);
-  writeJson(STORAGE_KEYS.ambientSoundSettings, ambientSoundCache);
-  ambientSoundListeners.forEach((listener) => listener());
-}
-
 function isStudyTheme(value: unknown): value is StudyThemeId {
   return (
     value === "night-sky" ||
@@ -684,6 +650,40 @@ export function saveStudyTheme(theme: StudyThemeId): void {
   studyThemeCache = isStudyTheme(theme) ? theme : DEFAULT_STUDY_THEME;
   writeJson(STORAGE_KEYS.studyTheme, studyThemeCache);
   studyThemeListeners.forEach((listener) => listener());
+}
+
+// --- Local badge title ---
+
+const BADGE_TITLE_IDS: BadgeId[] = [
+  "first-session", "streak-3", "streak-7", "streak-30", "hours-10",
+  "hours-50", "night-owl", "early-bird", "steady-focus",
+];
+
+export function subscribeBadgeTitle(listener: Listener): () => void {
+  ensureStorageListener();
+  badgeTitleListeners.add(listener);
+  return () => badgeTitleListeners.delete(listener);
+}
+
+export function getBadgeTitleSnapshot(): BadgeId | null {
+  if (badgeTitleCache === undefined) {
+    const stored = readJson<unknown>(STORAGE_KEYS.badgeTitle);
+    badgeTitleCache = BADGE_TITLE_IDS.includes(stored as BadgeId)
+      ? (stored as BadgeId)
+      : null;
+  }
+  return badgeTitleCache;
+}
+
+export function getServerBadgeTitleSnapshot(): BadgeId | null {
+  return null;
+}
+
+export function saveBadgeTitle(title: BadgeId | null): void {
+  badgeTitleCache = BADGE_TITLE_IDS.includes(title as BadgeId) ? title : null;
+  if (badgeTitleCache === null) removeKey(STORAGE_KEYS.badgeTitle);
+  else writeJson(STORAGE_KEYS.badgeTitle, badgeTitleCache);
+  badgeTitleListeners.forEach((listener) => listener());
 }
 
 // --- Active Group ---
@@ -818,6 +818,104 @@ export function detachJoinedGroupSession(): void {
 
 export function getNoteForSubject(subjectId: string): SubjectNote | null {
   return getAllNotesRecord()[subjectId] ?? null;
+}
+
+/** Build a backup snapshot without writing or changing any saved state. */
+export function getLocalBackupDataSnapshot(): BackupData {
+  const timer = getTimerSnapshot();
+  return {
+    subjects: getSubjectsSnapshot(),
+    sessions: getSessionsSnapshot(),
+    notes: getNotesSnapshot(),
+    exam: getExamSnapshot(),
+    selectedSubjectId: getSelectedSubjectSnapshot(),
+    settings: {
+      focusTone: getToneSnapshot(),
+      soundSettings: getSoundSettingsSnapshot(),
+      dailyGoalMinutes: getDailyGoalMinutesSnapshot(),
+      keepScreenAwake: getWakeLockSettingSnapshot(),
+      studyTheme: getStudyThemeSnapshot(),
+      timerPresetId: timer.presetId,
+      customDurations: timer.customDurations,
+      selectedBadgeTitle: getBadgeTitleSnapshot(),
+    },
+  };
+}
+
+/** Replace only solo local data. Group/account state is deliberately untouched. */
+export function replaceLocalBackupData(data: BackupData): void {
+  if (!isBrowser()) return;
+  const currentTimer = getTimerSnapshot();
+  const timer = currentTimer.status === "idle"
+    ? {
+        ...currentTimer,
+        presetId: data.settings.timerPresetId,
+        customDurations: data.settings.customDurations,
+      }
+    : currentTimer;
+  const settings = data.settings;
+  const entries: [string, string | null][] = [
+    [STORAGE_KEYS.subjects, JSON.stringify(data.subjects)],
+    [STORAGE_KEYS.sessions, JSON.stringify(data.sessions)],
+    [STORAGE_KEYS.notes, JSON.stringify(data.notes)],
+    [STORAGE_KEYS.exam, data.exam === null ? null : JSON.stringify(data.exam)],
+    [STORAGE_KEYS.selectedSubjectId, data.selectedSubjectId === null ? null : JSON.stringify(data.selectedSubjectId)],
+    [STORAGE_KEYS.tone, JSON.stringify(settings.focusTone)],
+    [STORAGE_KEYS.soundSettings, JSON.stringify(settings.soundSettings)],
+    [STORAGE_KEYS.dailyGoalMinutes, JSON.stringify(settings.dailyGoalMinutes)],
+    [STORAGE_KEYS.keepScreenAwake, JSON.stringify(settings.keepScreenAwake)],
+    [STORAGE_KEYS.studyTheme, JSON.stringify(settings.studyTheme)],
+    [STORAGE_KEYS.badgeTitle, settings.selectedBadgeTitle === null ? null : JSON.stringify(settings.selectedBadgeTitle)],
+    [STORAGE_KEYS.timer, JSON.stringify(timer)],
+    [STORAGE_KEYS.defaultSubjectCreated, JSON.stringify(true)],
+  ];
+  const previous = entries.map(([key]) => [key, window.localStorage.getItem(key)] as const);
+  try {
+    for (const [key, value] of entries) {
+      if (value === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, value);
+    }
+  } catch (error) {
+    for (const [key, value] of previous) {
+      try {
+        if (value === null) window.localStorage.removeItem(key);
+        else window.localStorage.setItem(key, value);
+      } catch {
+        // Best-effort rollback; the original write error is reported below.
+      }
+    }
+    throw new Error(
+      error instanceof Error && error.name === "QuotaExceededError"
+        ? "There isn’t enough browser storage to restore this backup. No imported data was kept."
+        : "The backup could not be saved in this browser. No imported data was kept.",
+    );
+  }
+
+  subjectsCache = data.subjects;
+  sessionsCache = data.sessions;
+  notesCache = data.notes;
+  examCache = data.exam;
+  selectedSubjectCache = data.selectedSubjectId;
+  toneCache = settings.focusTone;
+  soundSettingsCache = settings.soundSettings;
+  dailyGoalCache = settings.dailyGoalMinutes;
+  wakeLockSettingCache = settings.keepScreenAwake;
+  studyThemeCache = settings.studyTheme;
+  badgeTitleCache = settings.selectedBadgeTitle;
+  timerCache = timer;
+
+  subjectsListeners.forEach((listener) => listener());
+  sessionsListeners.forEach((listener) => listener());
+  notesListeners.forEach((listener) => listener());
+  examListeners.forEach((listener) => listener());
+  selectedSubjectListeners.forEach((listener) => listener());
+  toneListeners.forEach((listener) => listener());
+  soundSettingsListeners.forEach((listener) => listener());
+  dailyGoalListeners.forEach((listener) => listener());
+  wakeLockSettingListeners.forEach((listener) => listener());
+  studyThemeListeners.forEach((listener) => listener());
+  badgeTitleListeners.forEach((listener) => listener());
+  timerListeners.forEach((listener) => listener());
 }
 
 /**
