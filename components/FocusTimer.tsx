@@ -2,6 +2,7 @@
 
 import { formatClock, getPhaseDurationMs } from "@/lib/timer";
 import { formatFocusDuration } from "@/lib/stats";
+import { getBreakMicroPrompt } from "@/lib/break-prompts";
 import type {
   FocusTone,
   PersistedTimerState,
@@ -14,10 +15,16 @@ interface FocusTimerProps {
   remainingMs: number;
   now: number;
   selectedSubject: Subject | null;
+  intentionDraft: string;
+  readingMode: boolean;
+  keepScreenAwake: boolean;
   tone: FocusTone;
   soundSettings: SoundSettings;
   canStartFocus: boolean;
   onToneChange: (tone: FocusTone) => void;
+  onIntentionChange: (intention: string) => void;
+  onReadingModeChange: (enabled: boolean) => void;
+  onKeepScreenAwakeChange: (enabled: boolean) => void;
   onSoundSettingsChange: (settings: SoundSettings) => void;
   onStart: () => void;
   onPause: () => void;
@@ -33,10 +40,16 @@ export function FocusTimer({
   remainingMs,
   now,
   selectedSubject,
+  intentionDraft,
+  readingMode,
+  keepScreenAwake,
   tone,
   soundSettings,
   canStartFocus,
   onToneChange,
+  onIntentionChange,
+  onReadingModeChange,
+  onKeepScreenAwakeChange,
   onSoundSettingsChange,
   onStart,
   onPause,
@@ -108,6 +121,38 @@ export function FocusTimer({
         )}
       </div>
 
+      {isFocus && timer.status === "idle" && (
+        <label className="mb-3 w-full max-w-sm text-[11px] text-slate-300">
+          What will you finish? <span className="text-slate-400">(optional)</span>
+          <input
+            type="text"
+            maxLength={80}
+            value={intentionDraft}
+            onChange={(event) => onIntentionChange(event.currentTarget.value)}
+            placeholder="One small thing is enough"
+            className="mt-1 w-full rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+          />
+        </label>
+      )}
+
+      {isFocus &&
+        timer.status !== "idle" &&
+        timer.sessionIntention?.trim() && (
+          <p className="mb-3 max-w-sm text-center text-xs text-emerald-100">
+            <span className="text-slate-300">Intention: </span>
+            {timer.sessionIntention}
+          </p>
+        )}
+
+      {!isFocus && (
+        <p
+          role="status"
+          className="mb-3 max-w-sm rounded-xl border border-emerald-200/15 bg-emerald-200/5 px-4 py-2 text-center text-xs text-emerald-100"
+        >
+          {getBreakMicroPrompt(timer.completedFocusCount - 1)}
+        </p>
+      )}
+
       <div className="mb-4 flex w-full flex-wrap items-center justify-center gap-2">
         {isFocus &&
           timer.status !== "idle" &&
@@ -165,6 +210,16 @@ export function FocusTimer({
       </div>
 
       <div className="mb-4 flex w-full flex-wrap items-center justify-center gap-3">
+        {isFocus && (
+          <button
+            type="button"
+            aria-pressed={readingMode}
+            onClick={() => onReadingModeChange(!readingMode)}
+            className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-slate-200 transition-colors hover:bg-white/10"
+          >
+            Reading {readingMode ? "on" : "off"}
+          </button>
+        )}
         <button
           type="button"
           aria-label={soundSettings.muted ? "Unmute sounds" : "Mute sounds"}
@@ -197,6 +252,14 @@ export function FocusTimer({
             className="w-24 accent-indigo-300"
           />
         </label>
+        <button
+          type="button"
+          aria-pressed={keepScreenAwake}
+          onClick={() => onKeepScreenAwakeChange(!keepScreenAwake)}
+          className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-slate-200 transition-colors hover:bg-white/10"
+        >
+          Screen awake {keepScreenAwake ? "on" : "off"}
+        </button>
       </div>
 
       {/* Circular countdown dial */}

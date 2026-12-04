@@ -47,6 +47,10 @@ export interface PersistedTimerState {
   awayStartedAt: number | null;
   /** Epoch timestamp (ms) of the most recent user input during focus. */
   lastActivityAt: number | null;
+  /** Optional intention for the current focus session. */
+  sessionIntention?: string;
+  /** Reading sessions track leaving the tab but do not infer idle time. */
+  readingMode?: boolean;
 }
 
 export interface JoinedGroupSession {
@@ -86,6 +90,9 @@ export interface StudySession {
   distractions?: number;
   awayMs?: number;
   idleMs?: number;
+  intention?: string;
+  intentionResult?: "yes" | "partly" | "no";
+  mode?: "reading";
 }
 
 export interface SubjectNote {

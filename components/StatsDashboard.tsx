@@ -3,24 +3,30 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { SkyBackground } from "@/components/SkyBackground";
+import { DailyGoalRing } from "@/components/DailyGoalRing";
 import { StatsSummaryCards } from "@/components/StatsSummaryCards";
 import { SubjectHoursChart } from "@/components/SubjectHoursChart";
 import { WeeklyActivityChart } from "@/components/WeeklyActivityChart";
 import { computeExamCountdown, computeSkyPalette } from "@/lib/sky";
 import {
   computeFocusTotals,
+  computeDailyGoalProgress,
+  computeIntentionFinishRate,
   computeLast7Days,
   computeStreak,
   computeSubjectBreakdown,
 } from "@/lib/stats";
 import {
   getExamSnapshot,
+  getDailyGoalMinutesSnapshot,
   getServerExamSnapshot,
+  getServerDailyGoalMinutesSnapshot,
   getServerSessionsSnapshot,
   getServerSubjectsSnapshot,
   getSessionsSnapshot,
   getSubjectsSnapshot,
   subscribeExam,
+  subscribeDailyGoal,
   subscribeSessions,
   subscribeSubjects,
 } from "@/lib/storage";
@@ -47,6 +53,11 @@ export function StatsDashboard() {
     subscribeExam,
     getExamSnapshot,
     getServerExamSnapshot,
+  );
+  const dailyGoalMinutes = useSyncExternalStore(
+    subscribeDailyGoal,
+    getDailyGoalMinutesSnapshot,
+    getServerDailyGoalMinutesSnapshot,
   );
 
   const [now, setNow] = useState<number | null>(null);
@@ -83,6 +94,15 @@ export function StatsDashboard() {
   const subjectStats = computeSubjectBreakdown(activeSessions, activeSubjects);
   const last7Days =
     hydrated && now !== null ? computeLast7Days(activeSessions, now) : [];
+  const dailyGoalProgress =
+    hydrated && now !== null
+      ? computeDailyGoalProgress(
+          activeSessions,
+          now,
+          dailyGoalMinutes,
+        )
+      : computeDailyGoalProgress([], 0, dailyGoalMinutes);
+  const intentionFinishRate = computeIntentionFinishRate(activeSessions);
 
   return (
     <>
@@ -112,30 +132,42 @@ export function StatsDashboard() {
           <div className="my-12 rounded-2xl border border-white/12 bg-slate-950/45 p-8 text-center text-sm text-slate-300 backdrop-blur-xl">
             Loading study stats...
           </div>
-        ) : !hasData ? (
-          <section
-            aria-label="No study data"
-            className="my-12 flex flex-col items-center rounded-3xl border border-white/12 bg-slate-950/50 px-6 py-12 text-center backdrop-blur-xl"
-          >
-            <p className="text-base font-medium text-white">
-              No focus sessions recorded yet
-            </p>
-            <p className="mt-2 max-w-sm text-xs leading-relaxed text-slate-300/80">
-              Tag a subject and run a focus session to see your daily totals,
-              subject breakdown, weekly activity, and study streak.
-            </p>
-            <Link
-              href="/"
-              className="mt-6 rounded-full bg-white px-5 py-2 text-xs font-medium text-slate-950 shadow-lg transition-colors hover:bg-slate-100"
-            >
-              Start a focus session
-            </Link>
-          </section>
         ) : (
           <div className="mt-8 flex flex-col gap-5">
-            <StatsSummaryCards totals={totals} streak={streak} />
-            <SubjectHoursChart items={subjectStats} />
-            <WeeklyActivityChart days={last7Days} />
+            <DailyGoalRing
+              progress={dailyGoalProgress}
+              goalMinutes={dailyGoalMinutes}
+            />
+            {!hasData ? (
+              <section
+                aria-label="No study data"
+                className="flex flex-col items-center rounded-3xl border border-white/12 bg-slate-950/50 px-6 py-12 text-center backdrop-blur-xl"
+              >
+                <p className="text-base font-medium text-white">
+                  No focus sessions recorded yet
+                </p>
+                <p className="mt-2 max-w-sm text-xs leading-relaxed text-slate-300/80">
+                  Tag a subject and run a focus session to see your daily totals,
+                  subject breakdown, weekly activity, and study streak.
+                </p>
+                <Link
+                  href="/"
+                  className="mt-6 rounded-full bg-white px-5 py-2 text-xs font-medium text-slate-950 shadow-lg transition-colors hover:bg-slate-100"
+                >
+                  Start a focus session
+                </Link>
+              </section>
+            ) : (
+              <>
+                <StatsSummaryCards
+                  totals={totals}
+                  streak={streak}
+                  intentionFinishRate={intentionFinishRate}
+                />
+                <SubjectHoursChart items={subjectStats} />
+                <WeeklyActivityChart days={last7Days} />
+              </>
+            )}
           </div>
         )}
       </main>

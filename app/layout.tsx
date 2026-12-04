@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AuthProvider } from "@/components/AuthProvider";
 import { GroupPresenceProvider } from "@/components/GroupPresenceProvider";
 import { SiteFooter } from "@/components/SiteFooter";
+import { VisibilityMotionController } from "@/components/VisibilityMotionController";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <AuthProvider>
           <GroupPresenceProvider>
+            <VisibilityMotionController />
             <div className="flex min-h-full flex-1 flex-col">
               {children}
               <SiteFooter />

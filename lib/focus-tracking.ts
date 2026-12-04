@@ -35,7 +35,8 @@ function getPendingIdleMs(
     state.phase !== "focus" ||
     state.status !== "running" ||
     state.awayStartedAt !== null ||
-    state.lastActivityAt === null
+    state.lastActivityAt === null ||
+    state.readingMode === true
   ) {
     return 0;
   }

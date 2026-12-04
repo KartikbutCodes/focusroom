@@ -2,6 +2,7 @@
 
 import {
   formatFocusDuration,
+  type IntentionFinishRate,
   type FocusTotals,
   type StreakSummary,
 } from "@/lib/stats";
@@ -9,9 +10,14 @@ import {
 interface StatsSummaryCardsProps {
   totals: FocusTotals;
   streak: StreakSummary;
+  intentionFinishRate: IntentionFinishRate;
 }
 
-export function StatsSummaryCards({ totals, streak }: StatsSummaryCardsProps) {
+export function StatsSummaryCards({
+  totals,
+  streak,
+  intentionFinishRate,
+}: StatsSummaryCardsProps) {
   const streakLabel =
     streak.currentStreak === 1 ? "1 day" : `${streak.currentStreak} days`;
 
@@ -25,7 +31,7 @@ export function StatsSummaryCards({ totals, streak }: StatsSummaryCardsProps) {
   return (
     <section
       aria-label="Focus summary"
-      className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
     >
       <div className="rounded-2xl border border-white/12 bg-slate-950/50 p-4 backdrop-blur-xl">
         <p className="text-[11px] font-medium tracking-wider text-slate-300/80 uppercase">
@@ -62,6 +68,24 @@ export function StatsSummaryCards({ totals, streak }: StatsSummaryCardsProps) {
           {streakLabel}
         </p>
         <p className="mt-1 text-[11px] text-slate-300/75">{streakHint}</p>
+      </div>
+
+      <div className="rounded-2xl border border-white/12 bg-slate-950/50 p-4 backdrop-blur-xl">
+        <p className="text-[11px] font-medium tracking-wider text-slate-300/80 uppercase">
+          Intentions finished
+        </p>
+        <p className="mt-2 font-mono text-2xl font-semibold text-emerald-100 tabular-nums">
+          {intentionFinishRate.percentage === null
+            ? "—"
+            : `${intentionFinishRate.percentage}%`}
+        </p>
+        <p className="mt-1 text-[11px] text-slate-300/75">
+          {intentionFinishRate.ratedCount === 0
+            ? "Rate a finished focus session"
+            : `${intentionFinishRate.ratedCount} rated ${
+                intentionFinishRate.ratedCount === 1 ? "session" : "sessions"
+              }`}
+        </p>
       </div>
     </section>
   );

@@ -4,9 +4,7 @@
  * NotesPanel — shell that wraps NotesEditor.
  *
  * Layout contract (driven by FocusRoom.tsx):
- *  - On lg+ screens: rendered as a fixed right column, always visible.
- *  - On sm/md screens: rendered as an overlay drawer triggered by a button in
- *    the header. `isOpen` / `onClose` props control visibility.
+ *  - `isOpen` / `onClose` control the desktop panel and narrow-screen drawer.
  *
  * When no subject is selected the panel shows a placeholder instead of the editor.
  */
@@ -40,26 +38,16 @@ export function NotesPanel({
         />
       )}
 
-      {/*
-       * Panel container.
-       * lg+: always visible flex column, no z-index tricks needed.
-       * sm/md: fixed right drawer that slides in when isOpen === true.
-       */}
       <aside
         aria-label="Notes panel"
         className={[
-          // Shared styles
           "flex flex-col gap-3 rounded-2xl border border-white/10 bg-slate-950/70 p-4 backdrop-blur-md",
-          // Wide screen: static column, min-height fills the timer area
-          "lg:static lg:flex lg:flex-1 lg:translate-x-0 lg:rounded-2xl lg:min-h-[300px]",
-          // Narrow screen: fixed right drawer
           "fixed inset-y-0 right-0 z-30 w-80 max-w-[90vw] rounded-r-none transition-transform duration-300",
-          isOpen ? "translate-x-0" : "translate-x-full",
-          // On lg, always show regardless of isOpen
-          "lg:w-auto lg:transition-none",
+          isOpen
+            ? "translate-x-0 lg:static lg:flex lg:min-h-[300px] lg:w-auto lg:flex-1 lg:translate-x-0 lg:rounded-2xl lg:transition-none"
+            : "translate-x-full lg:hidden",
         ].join(" ")}
       >
-        {/* Panel header with close button (narrow only) */}
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-400">
             Notes
@@ -68,7 +56,7 @@ export function NotesPanel({
             type="button"
             onClick={onClose}
             aria-label="Close notes panel"
-            className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden"
+            className="rounded-full p-1 text-slate-300 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-300"
           >
             {/* × icon */}
             <svg
@@ -83,7 +71,6 @@ export function NotesPanel({
           </button>
         </div>
 
-        {/* Content */}
         {subjectId === null ? (
           <div className="flex flex-1 items-center justify-center">
             <p className="text-center text-xs text-slate-500">

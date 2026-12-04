@@ -46,6 +46,16 @@ body {
   outline-offset: 3px;
 }
 
+html[data-motion-paused="true"] *,
+html[data-motion-paused="true"] *::before,
+html[data-motion-paused="true"] *::after {
+  animation-play-state: paused !important;
+}
+
+html[data-zen-mode="true"] .site-footer {
+  display: none !important;
+}
+
 @keyframes star-twinkle {
   0%,
   100% {

@@ -10,11 +10,17 @@ import {
 } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { useAuth } from "@/components/AuthProvider";
+import { DailyGoalRing } from "@/components/DailyGoalRing";
 import { ExamCountdown } from "@/components/ExamCountdown";
+import {
+  FocusCompletionDialog,
+  type IntentionResult,
+} from "@/components/FocusCompletionDialog";
 import { FocusTimer } from "@/components/FocusTimer";
 import { useGroupPresence } from "@/components/GroupPresenceProvider";
 import { NotesPanel } from "@/components/NotesPanel";
 import { PresetSelector } from "@/components/PresetSelector";
+import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { SkyBackground } from "@/components/SkyBackground";
 import { SubjectSelector } from "@/components/SubjectSelector";
 import { computeExamCountdown, computeSkyPalette } from "@/lib/sky";
@@ -29,7 +35,12 @@ import {
   playWelcomeBackSound,
   unlockAudioAfterInteraction,
 } from "@/lib/sound";
-import { computeFocusScore, computeStreak, formatFocusDuration } from "@/lib/stats";
+import {
+  computeDailyGoalProgress,
+  computeFocusScore,
+  computeStreak,
+  formatFocusDuration,
+} from "@/lib/stats";
 import { DISTRACTION_MESSAGES } from "@/lib/messages";
 import {
   recordFocusActivity,
@@ -37,41 +48,54 @@ import {
   resetFocusTracking,
   stopFocusTracking,
 } from "@/lib/focus-tracking";
+import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
 import {
   appendSessions,
   clearExamGoal,
   createSubject,
   deleteSubject,
   detachJoinedGroupSession,
+  ensureDefaultSubject,
+  getDailyGoalMinutesSnapshot,
   getExamSnapshot,
   getJoinedGroupSessionSnapshot,
   getSelectedSubjectSnapshot,
   getServerExamSnapshot,
+  getServerDailyGoalMinutesSnapshot,
   getServerJoinedGroupSessionSnapshot,
   getServerSelectedSubjectSnapshot,
   getServerSubjectsSnapshot,
   getServerTimerSnapshot,
   getServerToneSnapshot,
   getServerSoundSettingsSnapshot,
+  getServerSessionsSnapshot,
   getSubjectsSnapshot,
   getSessionsSnapshot,
   getSoundSettingsSnapshot,
+  getServerWakeLockSettingSnapshot,
+  getWakeLockSettingSnapshot,
   getToneSnapshot,
   getTimerSnapshot,
   leaveJoinedGroupSession,
   saveExamGoal,
+  saveDailyGoalMinutes,
+  saveWakeLockSetting,
   saveTimerState,
   saveSoundSettings,
   saveTone,
   setSelectedSubjectId,
   subscribeExam,
+  subscribeDailyGoal,
   subscribeJoinedGroupSession,
   subscribeSelectedSubject,
   subscribeSubjects,
   subscribeTimer,
   subscribeTone,
   subscribeSoundSettings,
+  subscribeWakeLockSetting,
+  subscribeSessions,
   updateSubject,
+  updateStudySession,
 } from "@/lib/storage";
 import {
   getActiveGroupSnapshot,
@@ -83,10 +107,12 @@ import {
   advanceTimerIfElapsed,
   buildInterruptedSession,
   clampMinutes,
+  computeActualFocusedMs,
   computeRemainingMs,
   formatClock,
   getPhaseDurationMs,
 } from "@/lib/timer";
+import { getFocusTrackingMetrics } from "@/lib/focus-tracking";
 import type {
   CustomDurations,
   ExamGoal,
@@ -109,6 +135,15 @@ type AtmosphereEvent = {
   at: number;
 };
 
+interface ShortcutActions {
+  timerStatus: PersistedTimerState["status"];
+  start: () => void;
+  pause: () => void;
+  reset: () => void;
+  switchPhase: () => void;
+  toggleZen: () => void;
+}
+
 function crossedMilestone(
   before: number,
   after: number,
@@ -122,7 +157,9 @@ function formatSessionSummary(session: StudySession): string {
   const distractions = session.distractions ?? 0;
   return `${score}% focused, ${distractions} ${
     distractions === 1 ? "distraction" : "distractions"
-  }, ${formatFocusDuration(session.awayMs ?? 0)} away`;
+  }, ${formatFocusDuration(session.awayMs ?? 0)} away${
+    session.mode === "reading" ? " · reading" : ""
+  }`;
 }
 
 export function FocusRoom() {
@@ -168,6 +205,21 @@ export function FocusRoom() {
     getSelectedSubjectSnapshot,
     getServerSelectedSubjectSnapshot,
   );
+  const sessions = useSyncExternalStore(
+    subscribeSessions,
+    getSessionsSnapshot,
+    getServerSessionsSnapshot,
+  );
+  const dailyGoalMinutes = useSyncExternalStore(
+    subscribeDailyGoal,
+    getDailyGoalMinutesSnapshot,
+    getServerDailyGoalMinutesSnapshot,
+  );
+  const keepScreenAwake = useSyncExternalStore(
+    subscribeWakeLockSetting,
+    getWakeLockSettingSnapshot,
+    getServerWakeLockSettingSnapshot,
+  );
 
   // `now` stays null until the first client timer callback so prerender/hydration stays deterministic.
   const [now, setNow] = useState<number | null>(null);
@@ -176,6 +228,19 @@ export function FocusRoom() {
   const [focusReturnMessage, setFocusReturnMessage] = useState<string | null>(
     null,
   );
+  const [intentionDraft, setIntentionDraft] = useState("");
+  const [pendingIntentionSessions, setPendingIntentionSessions] = useState<
+    StudySession[]
+  >([]);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [zenNotice, setZenNotice] = useState<string | null>(null);
+  const shortcutActionsRef = useRef<ShortcutActions | null>(null);
+  const restoredIntentionsRef = useRef(false);
+  const zenExitButtonRef = useRef<HTMLButtonElement>(null);
+  const zenReturnFocusRef = useRef<HTMLElement | null>(null);
   const [atmosphereEvent, setAtmosphereEvent] =
     useState<AtmosphereEvent | null>(null);
   const wasAwayRef = useRef(false);
@@ -196,6 +261,65 @@ export function FocusRoom() {
   }, [tone]);
 
   useEffect(() => unlockAudioAfterInteraction(), []);
+
+  useEffect(() => {
+    if (hydrated) ensureDefaultSubject();
+  }, [hydrated]);
+
+  useEffect(() => {
+    if (!hydrated || restoredIntentionsRef.current) return;
+    restoredIntentionsRef.current = true;
+    setPendingIntentionSessions(
+      getSessionsSnapshot().filter(
+        (session) =>
+          session.completed &&
+          session.intention?.trim() &&
+          !session.intentionResult,
+      ),
+    );
+  }, [hydrated]);
+
+  useScreenWakeLock(
+    keepScreenAwake,
+    hydrated && timer.status === "running" && timer.phase === "focus",
+  );
+
+  useEffect(() => {
+    function syncFullscreenState() {
+      setIsFullscreen(document.fullscreenElement !== null);
+    }
+    document.addEventListener("fullscreenchange", syncFullscreenState);
+    return () =>
+      document.removeEventListener("fullscreenchange", syncFullscreenState);
+  }, []);
+
+  useEffect(() => {
+    const wideScreen = window.matchMedia("(min-width: 64rem)");
+    function syncNotesVisibility() {
+      setNotesOpen(wideScreen.matches);
+    }
+    syncNotesVisibility();
+    wideScreen.addEventListener("change", syncNotesVisibility);
+    return () =>
+      wideScreen.removeEventListener("change", syncNotesVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (zenMode) {
+      zenExitButtonRef.current?.focus();
+    } else {
+      zenReturnFocusRef.current?.focus();
+      zenReturnFocusRef.current = null;
+    }
+  }, [zenMode]);
+
+  useEffect(() => {
+    if (zenMode) document.documentElement.dataset.zenMode = "true";
+    else delete document.documentElement.dataset.zenMode;
+    return () => {
+      delete document.documentElement.dataset.zenMode;
+    };
+  }, [zenMode]);
 
   // Re-sync a joined group session after refresh using the host's shared
   // start time and latest clock offset, or continue our own timer if the host left.
@@ -276,9 +400,6 @@ export function FocusRoom() {
     presenceByUserId,
     clockOffsetMs,
   ]);
-  // Controls the notes drawer on narrow screens; on lg+ the panel is always visible.
-  const [notesOpen, setNotesOpen] = useState(false);
-
   // Fall back to the first existing subject if none is picked or the stored one was deleted.
   const selectedSubject =
     subjects.find((s) => s.id === storedSelectedSubjectId) ??
@@ -432,6 +553,15 @@ export function FocusRoom() {
         const sessionsAfter = [...sessionsBefore, ...saved];
         recordSavedNotice(saved);
         syncSavedSessionsToGroup(saved);
+        const sessionsToRate = saved.filter(
+          (session) => session.completed && session.intention?.trim(),
+        );
+        if (sessionsToRate.length > 0) {
+          setPendingIntentionSessions((current) => [
+            ...current,
+            ...sessionsToRate,
+          ]);
+        }
         const streakAfter = computeStreak(
           sessionsAfter,
           currentNow,
@@ -613,6 +743,25 @@ export function FocusRoom() {
   }, [hydrated, timer.status, syncSavedSessionsToGroup]);
 
   const effectiveNow = now ?? 0;
+  const activeTracking =
+    timer.phase === "focus" && timer.status !== "idle"
+      ? getFocusTrackingMetrics(timer, effectiveNow)
+      : null;
+  const activeFocusMs =
+    timer.phase === "focus" && timer.status !== "idle"
+      ? Math.max(
+          0,
+          computeActualFocusedMs(timer, effectiveNow) -
+            (activeTracking?.awayMs ?? 0) -
+            (activeTracking?.idleMs ?? 0),
+        )
+      : 0;
+  const dailyGoalProgress = computeDailyGoalProgress(
+    hydrated ? sessions : [],
+    effectiveNow,
+    dailyGoalMinutes,
+    activeFocusMs,
+  );
   const remainingMs =
     hydrated && now !== null ? computeRemainingMs(timer, now) : timer.durationMs;
 
@@ -710,7 +859,14 @@ export function FocusRoom() {
         : timer.phase === "focus"
           ? selectedSubjectId
           : null,
+      sessionIntention: isResuming
+        ? timer.sessionIntention
+        : timer.phase === "focus" && intentionDraft.trim()
+          ? intentionDraft.trim().slice(0, 80)
+          : undefined,
+      readingMode: timer.readingMode === true,
     });
+    if (!isResuming && timer.phase === "focus") setIntentionDraft("");
     if (isResuming) {
       playResumeSound();
     } else if (timer.phase === "focus") {
@@ -765,6 +921,7 @@ export function FocusRoom() {
       sessionPlannedMs: null,
       accumulatedFocusMs: 0,
       activeSubjectId: null,
+      sessionIntention: undefined,
     });
   }
 
@@ -790,6 +947,7 @@ export function FocusRoom() {
       sessionPlannedMs: null,
       accumulatedFocusMs: 0,
       activeSubjectId: null,
+      sessionIntention: undefined,
     });
   }
 
@@ -815,6 +973,7 @@ export function FocusRoom() {
       sessionPlannedMs: null,
       accumulatedFocusMs: 0,
       activeSubjectId: null,
+      sessionIntention: undefined,
     });
   }
 
@@ -836,6 +995,143 @@ export function FocusRoom() {
     saveTimerState(next);
   }
 
+  function handleReadingModeChange(enabled: boolean) {
+    const current = getTimerSnapshot();
+    saveTimerState({
+      ...current,
+      readingMode: enabled,
+      lastActivityAt:
+        current.phase === "focus" && current.status === "running"
+          ? Date.now()
+          : current.lastActivityAt,
+    });
+  }
+
+  function handleIntentionResult(result: IntentionResult) {
+    const session = pendingIntentionSessions[0];
+    if (!session) return;
+    updateStudySession(session.id, { intentionResult: result });
+    setPendingIntentionSessions((current) =>
+      current.filter((item) => item.id !== session.id),
+    );
+  }
+
+  async function handleToggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+      setZenNotice(null);
+    } catch {
+      setZenNotice("Fullscreen could not be changed in this browser.");
+    }
+  }
+
+  function handleExitZen() {
+    setZenMode(false);
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {
+        setZenNotice("Fullscreen could not be closed.");
+      });
+    }
+  }
+
+  function handleEnterZen() {
+    zenReturnFocusRef.current =
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+        ? document.activeElement
+        : null;
+    setZenNotice(null);
+    setZenMode(true);
+  }
+
+  function handleToggleZen() {
+    if (zenMode) handleExitZen();
+    else handleEnterZen();
+  }
+
+  function handleDailyGoalChange(minutes: number) {
+    saveDailyGoalMinutes(minutes);
+  }
+
+  function handleWakeLockSettingChange(enabled: boolean) {
+    saveWakeLockSetting(enabled);
+  }
+
+  useEffect(() => {
+    shortcutActionsRef.current = {
+      timerStatus: timer.status,
+      start: handleStart,
+      pause: handlePause,
+      reset: handleReset,
+      switchPhase: handleSwitchPhase,
+      toggleZen: handleToggleZen,
+    };
+  });
+
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest(
+          "input, textarea, select, [contenteditable='true'], [role='textbox'], [role='dialog'], a",
+        )
+      ) {
+        return;
+      }
+
+      const isSpace = event.code === "Space" || event.key === " ";
+      if (
+        isSpace &&
+        target instanceof HTMLElement &&
+        target.closest("button, [role='button']")
+      ) {
+        return;
+      }
+
+      if (event.key === "Escape") {
+        setShortcutsOpen(false);
+        return;
+      }
+
+      const actions = shortcutActionsRef.current;
+      if (!actions) return;
+      const key = event.key.toLowerCase();
+      if (isSpace) {
+        event.preventDefault();
+        if (actions.timerStatus === "running") actions.pause();
+        else actions.start();
+      } else if (key === "r") {
+        event.preventDefault();
+        actions.reset();
+      } else if (key === "b") {
+        event.preventDefault();
+        actions.switchPhase();
+      } else if (key === "m") {
+        event.preventDefault();
+        const current = getSoundSettingsSnapshot();
+        saveSoundSettings({ ...current, muted: !current.muted });
+      } else if (key === "n") {
+        event.preventDefault();
+        setNotesOpen((open) => !open);
+      } else if (key === "z") {
+        event.preventDefault();
+        actions.toggleZen();
+      } else if (event.key === "?") {
+        event.preventDefault();
+        setShortcutsOpen(true);
+      }
+    }
+
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
   function handleSaveGoal(goal: ExamGoal) {
     setNow(Date.now());
     saveExamGoal(goal);
@@ -849,82 +1145,115 @@ export function FocusRoom() {
     <>
       <SkyBackground palette={skyPalette} mood={atmosphereMood} />
 
-      <main className="app-page-main relative flex min-h-screen flex-col px-4 py-3 sm:px-6 sm:py-4">
-        {/* ── Header ── */}
-        <header className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="h-2.5 w-2.5 rounded-full bg-indigo-300 shadow-[0_0_12px_rgba(165,180,252,0.8)]"
-            />
-            <h1 className="text-lg font-semibold tracking-tight text-white">
-              FocusRoom
-            </h1>
-          </div>
+      <main
+        className={
+          zenMode
+            ? "app-page-main relative flex min-h-screen items-center justify-center px-4 py-8"
+            : "app-page-main relative flex min-h-screen flex-col px-4 py-3 sm:px-6 sm:py-4"
+        }
+      >
+        {!zenMode && (
+          <header className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <div className="flex items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 rounded-full bg-indigo-300 shadow-[0_0_12px_rgba(165,180,252,0.8)]"
+              />
+              <h1 className="text-lg font-semibold tracking-tight text-white">
+                FocusRoom
+              </h1>
+            </div>
 
-          <nav aria-label="Primary navigation" className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {/* Notes toggle — only visible on narrow screens; lg panel is always shown */}
-            <button
-              type="button"
-              onClick={() => setNotesOpen(true)}
-              className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18 lg:hidden"
-              aria-label="Open notes panel"
+            <nav
+              aria-label="Primary navigation"
+              className="ml-auto flex flex-wrap items-center justify-end gap-2"
             >
-              Notes
-            </button>
-            <Link
-              href="/stats"
-              className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
-            >
-              Stats
-            </Link>
-            <Link
-              href="/groups"
-              className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
-            >
-              Groups
-            </Link>
-            <AccountMenu />
-          </nav>
-        </header>
+              <button
+                type="button"
+                onClick={() => setNotesOpen((open) => !open)}
+                className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
+                aria-label={notesOpen ? "Close notes panel" : "Open notes panel"}
+                aria-pressed={notesOpen}
+              >
+                Notes
+              </button>
+              <button
+                type="button"
+                onClick={handleEnterZen}
+                className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
+              >
+                Zen
+              </button>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
+              >
+                Shortcuts
+              </button>
+              <Link
+                href="/stats"
+                className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
+              >
+                Stats
+              </Link>
+              <Link
+                href="/groups"
+                className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
+              >
+                Groups
+              </Link>
+              <AccountMenu />
+            </nav>
+          </header>
+        )}
 
-        {/*
-         * ── Split layout ──
-         * lg+: timer stack on the left, exam countdown and notes on the right.
-         * sm/md: single column; notes are in a slide-in drawer.
-         */}
-        <div className="mt-4 flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6 xl:grid-cols-[1fr_440px]">
-
-          {/* ── Left column: timer stack ── */}
+        <div
+          className={
+            zenMode
+              ? "flex w-full flex-1 items-center justify-center"
+              : "mt-4 flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6 xl:grid-cols-[1fr_440px]"
+          }
+        >
           <div className="flex flex-col items-center gap-3">
-            <PresetSelector
-              presetId={timer.presetId}
-              customDurations={timer.customDurations}
-              status={timer.status}
-              onSelectPreset={handleSelectPreset}
-              onUpdateCustom={handleUpdateCustom}
-            />
+            {!zenMode && (
+              <>
+                <PresetSelector
+                  presetId={timer.presetId}
+                  customDurations={timer.customDurations}
+                  status={timer.status}
+                  onSelectPreset={handleSelectPreset}
+                  onUpdateCustom={handleUpdateCustom}
+                />
 
-            <SubjectSelector
-              subjects={hydrated ? subjects : []}
-              selectedSubjectId={hydrated ? selectedSubjectId : null}
-              phase={timer.phase}
-              status={timer.status}
-              onSelectSubject={(id) => setSelectedSubjectId(id)}
-              onCreateSubject={(name, color) => createSubject(name, color)}
-              onUpdateSubject={(id, patch) => updateSubject(id, patch)}
-              onDeleteSubject={(id) => deleteSubject(id)}
-            />
+                <SubjectSelector
+                  subjects={hydrated ? subjects : []}
+                  selectedSubjectId={hydrated ? selectedSubjectId : null}
+                  phase={timer.phase}
+                  status={timer.status}
+                  onSelectSubject={(id) => setSelectedSubjectId(id)}
+                  onCreateSubject={(name, color) => createSubject(name, color)}
+                  onUpdateSubject={(id, patch) => updateSubject(id, patch)}
+                  onDeleteSubject={(id) => deleteSubject(id)}
+                />
+              </>
+            )}
 
             <FocusTimer
               timer={timer}
               remainingMs={remainingMs}
               now={effectiveNow}
               selectedSubject={hydrated ? activeSessionSubject : null}
+              intentionDraft={intentionDraft}
+              readingMode={timer.readingMode === true}
+              keepScreenAwake={keepScreenAwake}
               tone={tone}
               soundSettings={soundSettings}
               canStartFocus={hydrated && selectedSubjectId !== null}
               onToneChange={saveTone}
+              onIntentionChange={setIntentionDraft}
+              onReadingModeChange={handleReadingModeChange}
+              onKeepScreenAwakeChange={handleWakeLockSettingChange}
               onSoundSettingsChange={saveSoundSettings}
               onStart={handleStart}
               onPause={handlePause}
@@ -932,7 +1261,41 @@ export function FocusRoom() {
               onSwitchPhase={handleSwitchPhase}
             />
 
-            {joinedGroupSession && (
+            {!zenMode && hydrated && (
+              <DailyGoalRing
+                progress={dailyGoalProgress}
+                goalMinutes={dailyGoalMinutes}
+                onGoalChange={handleDailyGoalChange}
+              />
+            )}
+
+            {zenMode && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleFullscreen}
+                  className="rounded-full border border-white/15 bg-slate-950/60 px-3 py-1.5 text-[11px] text-slate-200 focus-visible:ring-2 focus-visible:ring-emerald-300"
+                >
+                  {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                </button>
+                <button
+                  ref={zenExitButtonRef}
+                  type="button"
+                  onClick={handleExitZen}
+                  aria-label="Exit zen mode"
+                  className="rounded-full border border-white/15 bg-slate-950/60 px-3 py-1.5 text-[11px] text-slate-200 focus-visible:ring-2 focus-visible:ring-emerald-300"
+                >
+                  Exit zen
+                </button>
+              </div>
+            )}
+            {zenMode && zenNotice && (
+              <p role="status" className="text-[11px] text-amber-100">
+                {zenNotice}
+              </p>
+            )}
+
+            {!zenMode && joinedGroupSession && (
               <p
                 role="status"
                 className="flex items-center gap-3 rounded-full border border-indigo-200/20 bg-slate-950/60 px-4 py-2 text-xs text-indigo-100 backdrop-blur-md"
@@ -948,7 +1311,7 @@ export function FocusRoom() {
               </p>
             )}
 
-            {lastSavedNotice && (
+            {!zenMode && lastSavedNotice && (
               <p
                 role="status"
                 className="rounded-full border border-white/12 bg-slate-950/60 px-4 py-1.5 text-xs text-slate-200 backdrop-blur-md"
@@ -957,7 +1320,7 @@ export function FocusRoom() {
               </p>
             )}
 
-            {groupSyncNotice && (
+            {!zenMode && groupSyncNotice && (
               <p
                 role="status"
                 className="rounded-full border border-amber-200/15 bg-slate-950/60 px-4 py-1.5 text-xs text-amber-100 backdrop-blur-md"
@@ -966,7 +1329,7 @@ export function FocusRoom() {
               </p>
             )}
 
-            {focusReturnMessage !== null && (
+            {!zenMode && focusReturnMessage !== null && (
               <div role="status" className="focus-return-message">
                 <p>{focusReturnMessage}</p>
                 <button
@@ -982,29 +1345,41 @@ export function FocusRoom() {
               </div>
             )}
 
-            <footer className="mt-4 text-center text-xs text-slate-300/60">
-              Timer stays accurate in background tabs via timestamps.
-            </footer>
+            {!zenMode && (
+              <footer className="mt-4 text-center text-xs text-slate-300/60">
+                Timer stays accurate in background tabs via timestamps.
+              </footer>
+            )}
           </div>
 
-          {/* ── Right column / drawer: notes panel ── */}
-          <div className="contents lg:flex lg:flex-col lg:gap-4">
-            <ExamCountdown
-              goal={hydrated ? examGoal : null}
-              countdown={countdown}
-              onSaveGoal={handleSaveGoal}
-              onClearGoal={handleClearGoal}
-            />
-            <NotesPanel
-              subjectId={hydrated ? selectedSubjectId : null}
-              subjectName={selectedSubject?.name ?? "No subject"}
-              subjectColor={selectedSubject?.color ?? "#94a3b8"}
-              isOpen={notesOpen}
-              onClose={() => setNotesOpen(false)}
-            />
-          </div>
+          {!zenMode && (
+            <div className="contents lg:flex lg:flex-col lg:gap-4">
+              <ExamCountdown
+                goal={hydrated ? examGoal : null}
+                countdown={countdown}
+                onSaveGoal={handleSaveGoal}
+                onClearGoal={handleClearGoal}
+              />
+              <NotesPanel
+                subjectId={hydrated ? selectedSubjectId : null}
+                subjectName={selectedSubject?.name ?? "No subject"}
+                subjectColor={selectedSubject?.color ?? "#94a3b8"}
+                isOpen={notesOpen}
+                onClose={() => setNotesOpen(false)}
+              />
+            </div>
+          )}
         </div>
       </main>
+      {shortcutsOpen && (
+        <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />
+      )}
+      {pendingIntentionSessions[0] && (
+        <FocusCompletionDialog
+          intention={pendingIntentionSessions[0].intention ?? ""}
+          onChoose={handleIntentionResult}
+        />
+      )}
     </>
   );
 }

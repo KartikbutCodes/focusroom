@@ -10,6 +10,7 @@ import {
   recordFocusLeave,
   resetFocusTracking,
 } from "./focus-tracking";
+import { getSessionMetadata } from "./session-metadata";
 
 export interface TimerPreset {
   id: TimerPresetId;
@@ -221,6 +222,7 @@ export function buildInterruptedSession(
     plannedMs,
     actualFocusedMs: focusedMs,
     completed: false,
+    ...getSessionMetadata(state),
     ...tracking,
   };
 }
@@ -275,6 +277,7 @@ export function advanceTimerIfElapsed(
           plannedMs,
           actualFocusedMs,
           completed: true,
+          ...getSessionMetadata(current),
           ...tracking,
         });
       }
@@ -301,6 +304,7 @@ export function advanceTimerIfElapsed(
           : current.completedFocusCount,
       sessionStartedAt: nextPhase === "focus" ? endedAt : null,
       sessionPlannedMs: nextPhase === "focus" ? nextDurationMs : null,
+      sessionIntention: undefined,
       accumulatedFocusMs: 0,
       activeSubjectId: nextPhase === "focus" ? fallbackSubjectId : null,
     };

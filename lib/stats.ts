@@ -50,6 +50,73 @@ export interface StreakSummary {
   hasCompletedToday: boolean;
 }
 
+export interface DailyGoalProgress {
+  focusedMs: number;
+  goalMs: number;
+  progress: number;
+  remainingMs: number;
+  reached: boolean;
+}
+
+export interface IntentionFinishRate {
+  percentage: number | null;
+  ratedCount: number;
+}
+
+export function computeDailyGoalProgress(
+  sessions: StudySession[],
+  nowMs: number,
+  goalMinutes: number,
+  activeFocusMs = 0,
+): DailyGoalProgress {
+  const safeGoalMinutes = Number.isFinite(goalMinutes)
+    ? Math.min(1440, Math.max(1, Math.round(goalMinutes)))
+    : 120;
+  const todayStart = getLocalDayStartMs(nowMs);
+  const savedTodayMs = sessions.reduce((total, session) => {
+    if (session.startedAt < todayStart || session.startedAt > nowMs) {
+      return total;
+    }
+    return total + Math.max(0, session.actualFocusedMs);
+  }, 0);
+  const focusedMs = Math.max(0, savedTodayMs + activeFocusMs);
+  const goalMs = safeGoalMinutes * 60_000;
+
+  return {
+    focusedMs,
+    goalMs,
+    progress: Math.min(1, focusedMs / goalMs),
+    remainingMs: Math.max(0, goalMs - focusedMs),
+    reached: focusedMs >= goalMs,
+  };
+}
+
+export function computeIntentionFinishRate(
+  sessions: StudySession[],
+): IntentionFinishRate {
+  let ratedCount = 0;
+  let finishedCount = 0;
+
+  for (const session of sessions) {
+    const result = session.intentionResult;
+    if (
+      !session.completed ||
+      !session.intention?.trim() ||
+      (result !== "yes" && result !== "partly" && result !== "no")
+    ) {
+      continue;
+    }
+    ratedCount += 1;
+    if (result === "yes") finishedCount += 1;
+  }
+
+  return {
+    percentage:
+      ratedCount > 0 ? Math.round((finishedCount / ratedCount) * 100) : null,
+    ratedCount,
+  };
+}
+
 export function computeFocusScore(
   session: Pick<
     StudySession,

@@ -29,10 +29,14 @@ const STORAGE_KEYS = {
   activeGroupId: "focusroom:v1:active-group",
   shareSubjectWithGroup: "focusroom:v1:share-subject-with-group",
   joinedGroupSession: "focusroom:v1:joined-group-session",
+  defaultSubjectCreated: "focusroom:v1:default-subject-created",
+  dailyGoalMinutes: "focusroom:v1:daily-goal-minutes",
+  keepScreenAwake: "focusroom:v1:keep-screen-awake",
 } as const;
 
 const DEFAULT_TONE: FocusTone = "gentle";
 const DEFAULT_SOUND_SETTINGS: SoundSettings = { muted: false, volume: 0.15 };
+const DEFAULT_DAILY_GOAL_MINUTES = 120;
 const DEFAULT_TIMER_SNAPSHOT: PersistedTimerState = createInitialTimerState();
 const EMPTY_SUBJECTS: Subject[] = [];
 const EMPTY_SESSIONS: StudySession[] = [];
@@ -51,6 +55,8 @@ const soundSettingsListeners = new Set<Listener>();
 const activeGroupListeners = new Set<Listener>();
 const shareSubjectListeners = new Set<Listener>();
 const joinedGroupSessionListeners = new Set<Listener>();
+const dailyGoalListeners = new Set<Listener>();
+const wakeLockSettingListeners = new Set<Listener>();
 
 let timerCache: PersistedTimerState | undefined;
 let examCache: ExamGoal | null | undefined;
@@ -64,6 +70,8 @@ let soundSettingsCache: SoundSettings | undefined;
 let activeGroupCache: string | null | undefined;
 let shareSubjectCache: boolean | undefined;
 let joinedGroupSessionCache: JoinedGroupSession | null | undefined;
+let dailyGoalCache: number | undefined;
+let wakeLockSettingCache: boolean | undefined;
 let storageEventBound = false;
 
 function isBrowser(): boolean {
@@ -126,6 +134,12 @@ function ensureStorageListener(): void {
     } else if (event.key === STORAGE_KEYS.joinedGroupSession) {
       joinedGroupSessionCache = undefined;
       joinedGroupSessionListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.dailyGoalMinutes) {
+      dailyGoalCache = undefined;
+      dailyGoalListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.keepScreenAwake) {
+      wakeLockSettingCache = undefined;
+      wakeLockSettingListeners.forEach((listener) => listener());
     }
   });
 }
@@ -178,6 +192,9 @@ function normalizeTimerState(
     idleMs: raw.idleMs ?? 0,
     awayStartedAt: raw.awayStartedAt ?? null,
     lastActivityAt: raw.lastActivityAt ?? null,
+    sessionIntention:
+      typeof raw.sessionIntention === "string" ? raw.sessionIntention : undefined,
+    readingMode: raw.readingMode === true,
   };
 }
 
@@ -287,7 +304,25 @@ export function createSubject(name: string, color: string): Subject {
   const next = [...getSubjectsSnapshot(), newSubject];
   saveSubjects(next);
   setSelectedSubjectId(newSubject.id);
+  writeJson(STORAGE_KEYS.defaultSubjectCreated, true);
   return newSubject;
+}
+
+export function ensureDefaultSubject(): void {
+  if (!isBrowser()) return;
+  if (readJson<boolean>(STORAGE_KEYS.defaultSubjectCreated) === true) return;
+
+  if (getSubjectsSnapshot().length > 0 || getSessionsSnapshot().length > 0) return;
+
+  const general: Subject = {
+    id: generateId(),
+    name: "General",
+    color: "#34d399",
+    createdAt: Date.now(),
+  };
+  saveSubjects([general]);
+  setSelectedSubjectId(general.id);
+  writeJson(STORAGE_KEYS.defaultSubjectCreated, true);
 }
 
 export function updateSubject(
@@ -311,6 +346,7 @@ export function updateSubject(
  * orphaned sessions stay intact and render as "Deleted subject".
  */
 export function deleteSubject(id: string): void {
+  writeJson(STORAGE_KEYS.defaultSubjectCreated, true);
   const remaining = getSubjectsSnapshot().filter((s) => s.id !== id);
   saveSubjects(remaining);
   if (getSelectedSubjectSnapshot() === id) {
@@ -386,6 +422,80 @@ export function appendSessions(
   return created;
 }
 
+export function updateStudySession(
+  id: string,
+  patch: Pick<StudySession, "intentionResult">,
+): void {
+  const current = getSessionsSnapshot();
+  const index = current.findIndex((session) => session.id === id);
+  if (index < 0) return;
+
+  const next = current.map((session, sessionIndex) =>
+    sessionIndex === index ? { ...session, ...patch } : session,
+  );
+  sessionsCache = next;
+  writeJson(STORAGE_KEYS.sessions, next);
+  sessionsListeners.forEach((listener) => listener());
+}
+
+// --- Study quality-of-life settings ---
+
+export function subscribeDailyGoal(listener: Listener): () => void {
+  ensureStorageListener();
+  dailyGoalListeners.add(listener);
+  return () => {
+    dailyGoalListeners.delete(listener);
+  };
+}
+
+export function getDailyGoalMinutesSnapshot(): number {
+  if (dailyGoalCache === undefined) {
+    const stored = readJson<unknown>(STORAGE_KEYS.dailyGoalMinutes);
+    dailyGoalCache =
+      typeof stored === "number" && Number.isFinite(stored)
+        ? Math.min(1440, Math.max(1, Math.round(stored)))
+        : DEFAULT_DAILY_GOAL_MINUTES;
+  }
+  return dailyGoalCache;
+}
+
+export function getServerDailyGoalMinutesSnapshot(): number {
+  return DEFAULT_DAILY_GOAL_MINUTES;
+}
+
+export function saveDailyGoalMinutes(minutes: number): void {
+  dailyGoalCache = Number.isFinite(minutes)
+    ? Math.min(1440, Math.max(1, Math.round(minutes)))
+    : DEFAULT_DAILY_GOAL_MINUTES;
+  writeJson(STORAGE_KEYS.dailyGoalMinutes, dailyGoalCache);
+  dailyGoalListeners.forEach((listener) => listener());
+}
+
+export function subscribeWakeLockSetting(listener: Listener): () => void {
+  ensureStorageListener();
+  wakeLockSettingListeners.add(listener);
+  return () => {
+    wakeLockSettingListeners.delete(listener);
+  };
+}
+
+export function getWakeLockSettingSnapshot(): boolean {
+  if (wakeLockSettingCache === undefined) {
+    const stored = readJson<unknown>(STORAGE_KEYS.keepScreenAwake);
+    wakeLockSettingCache = typeof stored === "boolean" ? stored : true;
+  }
+  return wakeLockSettingCache;
+}
+
+export function getServerWakeLockSettingSnapshot(): boolean {
+  return true;
+}
+
+export function saveWakeLockSetting(enabled: boolean): void {
+  wakeLockSettingCache = enabled;
+  writeJson(STORAGE_KEYS.keepScreenAwake, enabled);
+  wakeLockSettingListeners.forEach((listener) => listener());
+}
 
 // --- Notes ---
 
