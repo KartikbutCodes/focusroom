@@ -325,6 +325,14 @@ export function AccountMenu() {
     </section>
   );
 
+  const loginName = user?.nickname.trim() || user?.email || "guest";
+  const accountLabel = loading
+    ? "Checking account…"
+    : user
+      ? `Signed in as ${loginName}`
+      : "Account";
+  const accountStatus = user?.isAnonymous ? "Guest" : "Signed in";
+
   return (
     <>
       <button
@@ -338,9 +346,51 @@ export function AccountMenu() {
           updatePosition();
           setOpen(true);
         }}
-        className="max-w-40 truncate rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition hover:bg-white/18"
+        aria-label={
+          user ? `Account menu, ${accountLabel}` : accountLabel
+        }
+        aria-expanded={open}
+        title={accountLabel}
+        className={`inline-flex max-w-52 items-center gap-2 rounded-full border px-2 py-1 text-left text-xs text-slate-100 backdrop-blur-md transition focus-visible:ring-2 focus-visible:ring-emerald-300 ${
+          user
+            ? "border-emerald-200/30 bg-emerald-300/10 shadow-[0_0_18px_rgba(16,185,129,0.12)] hover:bg-emerald-300/15"
+            : "border-white/15 bg-white/8 px-3.5 py-1.5 font-medium hover:bg-white/18"
+        }`}
       >
-        {loading ? "Account" : user?.nickname || user?.email || "Account"}
+        {user ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-emerald-100/25 bg-emerald-200/15 text-sm font-semibold text-emerald-100"
+            >
+              {loginName.charAt(0).toUpperCase()}
+            </span>
+            <span className="flex min-w-0 flex-col items-start leading-tight">
+              <span className="text-[9px] font-semibold tracking-wider text-emerald-100/75 uppercase">
+                {accountStatus}
+              </span>
+              <span className="max-w-32 truncate font-semibold text-white">
+                {loginName}
+              </span>
+            </span>
+            <svg
+              aria-hidden="true"
+              className="h-3.5 w-3.5 shrink-0 text-emerald-100/80"
+              viewBox="0 0 16 16"
+              fill="none"
+            >
+              <path
+                d="m4 6 4 4 4-4"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.5"
+              />
+            </svg>
+          </>
+        ) : (
+          accountLabel
+        )}
       </button>
       {typeof document !== "undefined" && popup
         ? createPortal(popup, document.body)
