@@ -95,6 +95,25 @@ import type {
 } from "@/lib/types";
 
 const noopSubscribe = () => () => {};
+const HOUR_MS = 60 * 60 * 1_000;
+const FOCUS_TIME_MILESTONES_MS = [1, 5, 10, 25, 50, 100].map(
+  (hours) => hours * HOUR_MS,
+);
+const SESSION_COUNT_MILESTONES = [5, 10, 25, 50, 100, 250];
+const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100];
+
+type AtmosphereEvent = {
+  kind: "distraction" | "completion" | "milestone";
+  at: number;
+};
+
+function crossedMilestone(
+  before: number,
+  after: number,
+  milestones: readonly number[],
+): boolean {
+  return milestones.some((milestone) => before < milestone && after >= milestone);
+}
 
 function formatSessionSummary(session: StudySession): string {
   const score = computeFocusScore(session) ?? 0;
@@ -149,6 +168,8 @@ export function FocusRoom() {
   const [focusReturnMessage, setFocusReturnMessage] = useState<string | null>(
     null,
   );
+  const [atmosphereEvent, setAtmosphereEvent] =
+    useState<AtmosphereEvent | null>(null);
   const wasAwayRef = useRef(false);
   const lastMessageIndexesRef = useRef<Record<string, number>>({});
   const tone = useSyncExternalStore(
@@ -248,6 +269,23 @@ export function FocusRoom() {
   }, [focusReturnMessage]);
 
   useEffect(() => {
+    if (atmosphereEvent === null) return;
+    const durationMs =
+      atmosphereEvent.kind === "distraction"
+        ? 6_000
+        : atmosphereEvent.kind === "milestone"
+          ? 8_000
+          : 5_000;
+    const eventAt = atmosphereEvent.at;
+    const timeoutId = window.setTimeout(() => {
+      setAtmosphereEvent((current) =>
+        current?.at === eventAt ? null : current,
+      );
+    }, durationMs);
+    return () => window.clearTimeout(timeoutId);
+  }, [atmosphereEvent]);
+
+  useEffect(() => {
     if (!hydrated) return;
 
     function recordSavedNotice(saved: StudySession[]) {
@@ -285,17 +323,52 @@ export function FocusRoom() {
         );
 
       if (completedSessions.length > 0) {
+        const sessionsBefore = getSessionsSnapshot();
         const streakBefore = computeStreak(
-          getSessionsSnapshot(),
+          sessionsBefore,
           currentNow,
         );
+        const focusedMsBefore = sessionsBefore.reduce(
+          (total, session) => total + session.actualFocusedMs,
+          0,
+        );
+        const completedCountBefore = sessionsBefore.filter(
+          (session) => session.completed,
+        ).length;
         const saved = appendSessions(completedSessions);
+        const sessionsAfter = [...sessionsBefore, ...saved];
         recordSavedNotice(saved);
         syncSavedSessionsToGroup(saved);
         const streakAfter = computeStreak(
-          getSessionsSnapshot(),
+          sessionsAfter,
           currentNow,
         );
+        const focusedMsAfter =
+          focusedMsBefore +
+          saved.reduce((total, session) => total + session.actualFocusedMs, 0);
+        const completedCountAfter =
+          completedCountBefore +
+          saved.filter((session) => session.completed).length;
+        const milestoneReached =
+          crossedMilestone(
+            focusedMsBefore,
+            focusedMsAfter,
+            FOCUS_TIME_MILESTONES_MS,
+          ) ||
+          crossedMilestone(
+            completedCountBefore,
+            completedCountAfter,
+            SESSION_COUNT_MILESTONES,
+          ) ||
+          crossedMilestone(
+            streakBefore.currentStreak,
+            streakAfter.currentStreak,
+            STREAK_MILESTONES,
+          );
+        setAtmosphereEvent({
+          kind: milestoneReached ? "milestone" : "completion",
+          at: currentNow,
+        });
         playSessionCompleteSound();
         if (!streakBefore.hasCompletedToday && streakAfter.hasCompletedToday) {
           playStreakDaySound(450);
@@ -339,6 +412,7 @@ export function FocusRoom() {
       if (hadAwayInterval) {
         wasAwayRef.current = false;
         if (latest.phase === "focus" && latest.status === "running") {
+          setAtmosphereEvent({ kind: "distraction", at: Date.now() });
           setFocusReturnMessage(
             chooseReturnMessage(
               toneRef.current,
@@ -465,6 +539,15 @@ export function FocusRoom() {
     effectiveNow,
   );
   const skyPalette = computeSkyPalette(countdown.progress);
+  const atmosphereMood =
+    timer.awayStartedAt !== null || atmosphereEvent?.kind === "distraction"
+      ? "distraction"
+      : atmosphereEvent?.kind ??
+        (timer.status === "running"
+          ? timer.phase === "focus"
+            ? "focus"
+            : "break"
+          : "idle");
 
   function savePartialFocusIfNeeded(currentNow: number) {
     const activeTimer = recordFocusActivity(timer, currentNow);
@@ -671,7 +754,7 @@ export function FocusRoom() {
 
   return (
     <>
-      <SkyBackground palette={skyPalette} />
+      <SkyBackground palette={skyPalette} mood={atmosphereMood} />
 
       <main className="app-page-main relative flex min-h-screen flex-col px-4 py-3 sm:px-6 sm:py-4">
         {/* ── Header ── */}

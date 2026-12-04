@@ -4,9 +4,18 @@ import type { SkyPalette } from "@/lib/sky";
 
 interface SkyBackgroundProps {
   palette: SkyPalette;
+  mood?: SkyMood;
 }
 
-export function SkyBackground({ palette }: SkyBackgroundProps) {
+export type SkyMood =
+  | "idle"
+  | "focus"
+  | "break"
+  | "distraction"
+  | "completion"
+  | "milestone";
+
+export function SkyBackground({ palette, mood = "idle" }: SkyBackgroundProps) {
   const horizontalLines = Array.from({ length: 19 }, (_, index) => {
     const y = 250 + index * 27;
     const wave = 38 + Math.cos(index * 0.48) * 18;
@@ -19,7 +28,7 @@ export function SkyBackground({ palette }: SkyBackgroundProps) {
   });
 
   return (
-    <div aria-hidden="true" className="focus-atmosphere">
+    <div aria-hidden="true" className="focus-atmosphere" data-mood={mood}>
       <div
         className="focus-atmosphere-glow"
         style={{ opacity: 0.34 + palette.progress * 0.22 }}
@@ -34,7 +43,7 @@ export function SkyBackground({ palette }: SkyBackgroundProps) {
         viewBox="0 0 1440 780"
         preserveAspectRatio="none"
       >
-        <g fill="none" stroke="#4df2a1" strokeWidth="1.15">
+        <g fill="none" stroke="currentColor" strokeWidth="1.15">
           {horizontalLines.map((path, index) => (
             <path key={`horizontal-${index}`} d={path} opacity="0.48" />
           ))}
