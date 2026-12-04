@@ -49,6 +49,9 @@ import {
   stopFocusTracking,
 } from "@/lib/focus-tracking";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
+import { useStudyTheme } from "@/hooks/useStudyTheme";
+import { AmbientSoundMixer } from "@/components/AmbientSoundMixer";
+import { ThemePicker } from "@/components/ThemePicker";
 import {
   appendSessions,
   clearExamGoal,
@@ -68,6 +71,8 @@ import {
   getServerTimerSnapshot,
   getServerToneSnapshot,
   getServerSoundSettingsSnapshot,
+  getAmbientSoundSettingsSnapshot,
+  getServerAmbientSoundSettingsSnapshot,
   getServerSessionsSnapshot,
   getSubjectsSnapshot,
   getSessionsSnapshot,
@@ -82,6 +87,7 @@ import {
   saveWakeLockSetting,
   saveTimerState,
   saveSoundSettings,
+  saveAmbientSoundSettings,
   saveTone,
   setSelectedSubjectId,
   subscribeExam,
@@ -92,6 +98,7 @@ import {
   subscribeTimer,
   subscribeTone,
   subscribeSoundSettings,
+  subscribeAmbientSoundSettings,
   subscribeWakeLockSetting,
   subscribeSessions,
   updateSubject,
@@ -255,6 +262,12 @@ export function FocusRoom() {
     getSoundSettingsSnapshot,
     getServerSoundSettingsSnapshot,
   );
+  const ambientSoundSettings = useSyncExternalStore(
+    subscribeAmbientSoundSettings,
+    getAmbientSoundSettingsSnapshot,
+    getServerAmbientSoundSettingsSnapshot,
+  );
+  const studyTheme = useStudyTheme();
   const toneRef = useRef(tone);
   useEffect(() => {
     toneRef.current = tone;
@@ -1143,7 +1156,11 @@ export function FocusRoom() {
 
   return (
     <>
-      <SkyBackground palette={skyPalette} mood={atmosphereMood} />
+      <SkyBackground
+        palette={skyPalette}
+        mood={atmosphereMood}
+        theme={studyTheme.theme}
+      />
 
       <main
         className={
@@ -1226,6 +1243,12 @@ export function FocusRoom() {
                   onUpdateCustom={handleUpdateCustom}
                 />
 
+                <ThemePicker
+                  sessions={studyTheme.sessions}
+                  selectedTheme={studyTheme.theme}
+                  onSelect={studyTheme.selectTheme}
+                />
+
                 <SubjectSelector
                   subjects={hydrated ? subjects : []}
                   selectedSubjectId={hydrated ? selectedSubjectId : null}
@@ -1266,6 +1289,17 @@ export function FocusRoom() {
                 progress={dailyGoalProgress}
                 goalMinutes={dailyGoalMinutes}
                 onGoalChange={handleDailyGoalChange}
+              />
+            )}
+
+            {!zenMode && (
+              <AmbientSoundMixer
+                settings={ambientSoundSettings}
+                globalSoundSettings={soundSettings}
+                focusRunning={
+                  timer.status === "running" && timer.phase === "focus"
+                }
+                onSettingsChange={saveAmbientSoundSettings}
               />
             )}
 

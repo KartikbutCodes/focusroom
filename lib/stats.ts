@@ -336,6 +336,34 @@ export function computeStreak(
   return { currentStreak: streak, hasCompletedToday };
 }
 
+export function computeBestStreak(
+  sessions: Pick<StudySession, "startedAt" | "completed">[],
+): number {
+  const completedDays = new Set(
+    sessions
+      .filter((session) => session.completed)
+      .map((session) => toLocalDateKey(session.startedAt)),
+  );
+  const sortedDays = Array.from(completedDays).sort();
+  let bestStreak = 0;
+  let currentStreak = 0;
+  let previousDay: string | null = null;
+
+  for (const day of sortedDays) {
+    if (previousDay === null) {
+      currentStreak = 1;
+    } else {
+      const [year, month, date] = previousDay.split("-").map(Number);
+      const nextDay = toLocalDateKey(new Date(year, month - 1, date + 1).getTime());
+      currentStreak = nextDay === day ? currentStreak + 1 : 1;
+    }
+    bestStreak = Math.max(bestStreak, currentStreak);
+    previousDay = day;
+  }
+
+  return bestStreak;
+}
+
 export function formatFocusDuration(ms: number): string {
   const safeMs = Math.max(0, ms);
   if (safeMs === 0) return "0m";

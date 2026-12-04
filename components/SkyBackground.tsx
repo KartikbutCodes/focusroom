@@ -1,10 +1,14 @@
 "use client";
 
 import type { SkyPalette } from "@/lib/sky";
+import type { StudyThemeId } from "@/lib/types";
+import { PixelRoomBackground } from "@/components/PixelRoomBackground";
+import { RainyWindowCanvas } from "@/components/RainyWindowCanvas";
 
 interface SkyBackgroundProps {
   palette: SkyPalette;
   mood?: SkyMood;
+  theme?: StudyThemeId;
 }
 
 export type SkyMood =
@@ -15,7 +19,25 @@ export type SkyMood =
   | "completion"
   | "milestone";
 
-export function SkyBackground({ palette, mood = "idle" }: SkyBackgroundProps) {
+export function SkyBackground({
+  palette,
+  mood = "idle",
+  theme = "night-sky",
+}: SkyBackgroundProps) {
+  if (theme === "rainy-window") {
+    return (
+      <div
+        aria-hidden="true"
+        className="theme-atmosphere rainy-window-atmosphere"
+      >
+        <div className="rainy-window-glow" />
+        <div className="rainy-window-frame" />
+        <RainyWindowCanvas />
+      </div>
+    );
+  }
+  if (theme === "pixel-room") return <PixelRoomBackground />;
+
   const horizontalLines = Array.from({ length: 19 }, (_, index) => {
     const y = 250 + index * 27;
     const wave = 38 + Math.cos(index * 0.48) * 18;

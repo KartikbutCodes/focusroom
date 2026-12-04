@@ -7,6 +7,7 @@ import { DailyGoalRing } from "@/components/DailyGoalRing";
 import { StatsSummaryCards } from "@/components/StatsSummaryCards";
 import { SubjectHoursChart } from "@/components/SubjectHoursChart";
 import { WeeklyActivityChart } from "@/components/WeeklyActivityChart";
+import { useStudyTheme } from "@/hooks/useStudyTheme";
 import { computeExamCountdown, computeSkyPalette } from "@/lib/sky";
 import {
   computeFocusTotals,
@@ -34,6 +35,7 @@ import {
 const noopSubscribe = () => () => {};
 
 export function StatsDashboard() {
+  const studyTheme = useStudyTheme();
   const hydrated = useSyncExternalStore(
     noopSubscribe,
     () => true,
@@ -106,7 +108,7 @@ export function StatsDashboard() {
 
   return (
     <>
-      <SkyBackground palette={skyPalette} />
+      <SkyBackground palette={skyPalette} theme={studyTheme.theme} />
 
       <main className="app-page-main relative mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 py-8 sm:px-6 sm:py-10">
         <header className="flex items-center justify-between gap-4">

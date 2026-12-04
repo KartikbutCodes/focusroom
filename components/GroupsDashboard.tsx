@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { SkyBackground } from "@/components/SkyBackground";
+import { useStudyTheme } from "@/hooks/useStudyTheme";
 import { useAuth } from "@/components/AuthProvider";
 import { useGroupPresence } from "@/components/GroupPresenceProvider";
 import {
@@ -52,6 +53,7 @@ function presenceLabel(status: GroupPresenceStatus): string {
 }
 
 export function GroupsDashboard({ groupId }: { groupId?: string }) {
+  const studyTheme = useStudyTheme();
   const router = useRouter();
   const { user, configured, loading } = useAuth();
   const {
@@ -267,7 +269,10 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
 
   return (
     <>
-      <SkyBackground palette={computeSkyPalette(0.35)} />
+      <SkyBackground
+        palette={computeSkyPalette(0.35)}
+        theme={studyTheme.theme}
+      />
       <main className="app-page-main relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
         <header className="mx-auto flex max-w-5xl items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">

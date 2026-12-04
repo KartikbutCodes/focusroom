@@ -11,6 +11,24 @@ export interface SoundSettings {
   volume: number;
 }
 
+export type AmbientLayerId =
+  | "rain"
+  | "brownNoise"
+  | "fireplace"
+  | "wind"
+  | "cafe";
+
+export type AmbientLayerSettings = Record<AmbientLayerId, number>;
+
+export interface AmbientSoundSettings {
+  masterVolume: number;
+  muted: boolean;
+  autoStartWithFocus: boolean;
+  layers: AmbientLayerSettings;
+}
+
+export type StudyThemeId = "night-sky" | "rainy-window" | "pixel-room";
+
 export interface CustomDurations {
   focusMinutes: number;
   breakMinutes: number;

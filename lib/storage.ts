@@ -1,11 +1,17 @@
 import { createInitialTimerState } from "./timer";
+import {
+  DEFAULT_AMBIENT_SOUND_SETTINGS,
+  normalizeAmbientSoundSettings,
+} from "./ambient-sound";
 import type {
   ExamGoal,
+  AmbientSoundSettings,
   FocusTone,
   JoinedGroupSession,
   PersistedTimerState,
   SoundSettings,
   StudySession,
+  StudyThemeId,
   Subject,
   SubjectNote,
 } from "./types";
@@ -32,11 +38,14 @@ const STORAGE_KEYS = {
   defaultSubjectCreated: "focusroom:v1:default-subject-created",
   dailyGoalMinutes: "focusroom:v1:daily-goal-minutes",
   keepScreenAwake: "focusroom:v1:keep-screen-awake",
+  ambientSoundSettings: "focusroom:v1:ambient-sound-settings",
+  studyTheme: "focusroom:v1:study-theme",
 } as const;
 
 const DEFAULT_TONE: FocusTone = "gentle";
 const DEFAULT_SOUND_SETTINGS: SoundSettings = { muted: false, volume: 0.15 };
 const DEFAULT_DAILY_GOAL_MINUTES = 120;
+const DEFAULT_STUDY_THEME: StudyThemeId = "night-sky";
 const DEFAULT_TIMER_SNAPSHOT: PersistedTimerState = createInitialTimerState();
 const EMPTY_SUBJECTS: Subject[] = [];
 const EMPTY_SESSIONS: StudySession[] = [];
@@ -57,6 +66,8 @@ const shareSubjectListeners = new Set<Listener>();
 const joinedGroupSessionListeners = new Set<Listener>();
 const dailyGoalListeners = new Set<Listener>();
 const wakeLockSettingListeners = new Set<Listener>();
+const ambientSoundListeners = new Set<Listener>();
+const studyThemeListeners = new Set<Listener>();
 
 let timerCache: PersistedTimerState | undefined;
 let examCache: ExamGoal | null | undefined;
@@ -72,6 +83,8 @@ let shareSubjectCache: boolean | undefined;
 let joinedGroupSessionCache: JoinedGroupSession | null | undefined;
 let dailyGoalCache: number | undefined;
 let wakeLockSettingCache: boolean | undefined;
+let ambientSoundCache: AmbientSoundSettings | undefined;
+let studyThemeCache: StudyThemeId | undefined;
 let storageEventBound = false;
 
 function isBrowser(): boolean {
@@ -140,6 +153,12 @@ function ensureStorageListener(): void {
     } else if (event.key === STORAGE_KEYS.keepScreenAwake) {
       wakeLockSettingCache = undefined;
       wakeLockSettingListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.ambientSoundSettings) {
+      ambientSoundCache = undefined;
+      ambientSoundListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.studyTheme) {
+      studyThemeCache = undefined;
+      studyThemeListeners.forEach((listener) => listener());
     }
   });
 }
@@ -600,6 +619,71 @@ export function saveSoundSettings(settings: SoundSettings): void {
   soundSettingsCache = normalizeSoundSettings(settings);
   writeJson(STORAGE_KEYS.soundSettings, soundSettingsCache);
   soundSettingsListeners.forEach((listener) => listener());
+}
+
+export function subscribeAmbientSoundSettings(listener: Listener): () => void {
+  ensureStorageListener();
+  ambientSoundListeners.add(listener);
+  return () => {
+    ambientSoundListeners.delete(listener);
+  };
+}
+
+export function getAmbientSoundSettingsSnapshot(): AmbientSoundSettings {
+  if (ambientSoundCache === undefined) {
+    ambientSoundCache = normalizeAmbientSoundSettings(
+      readJson<Partial<AmbientSoundSettings>>(
+        STORAGE_KEYS.ambientSoundSettings,
+      ),
+    );
+  }
+  return ambientSoundCache;
+}
+
+export function getServerAmbientSoundSettingsSnapshot(): AmbientSoundSettings {
+  return DEFAULT_AMBIENT_SOUND_SETTINGS;
+}
+
+export function saveAmbientSoundSettings(
+  settings: AmbientSoundSettings,
+): void {
+  ambientSoundCache = normalizeAmbientSoundSettings(settings);
+  writeJson(STORAGE_KEYS.ambientSoundSettings, ambientSoundCache);
+  ambientSoundListeners.forEach((listener) => listener());
+}
+
+function isStudyTheme(value: unknown): value is StudyThemeId {
+  return (
+    value === "night-sky" ||
+    value === "rainy-window" ||
+    value === "pixel-room"
+  );
+}
+
+export function subscribeStudyTheme(listener: Listener): () => void {
+  ensureStorageListener();
+  studyThemeListeners.add(listener);
+  return () => {
+    studyThemeListeners.delete(listener);
+  };
+}
+
+export function getStudyThemeSnapshot(): StudyThemeId {
+  if (studyThemeCache === undefined) {
+    const stored = readJson<unknown>(STORAGE_KEYS.studyTheme);
+    studyThemeCache = isStudyTheme(stored) ? stored : DEFAULT_STUDY_THEME;
+  }
+  return studyThemeCache;
+}
+
+export function getServerStudyThemeSnapshot(): StudyThemeId {
+  return DEFAULT_STUDY_THEME;
+}
+
+export function saveStudyTheme(theme: StudyThemeId): void {
+  studyThemeCache = isStudyTheme(theme) ? theme : DEFAULT_STUDY_THEME;
+  writeJson(STORAGE_KEYS.studyTheme, studyThemeCache);
+  studyThemeListeners.forEach((listener) => listener());
 }
 
 // --- Active Group ---

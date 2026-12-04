@@ -20,6 +20,7 @@ import {
   type GroupStats,
 } from "@/lib/group-stats";
 import { computeSkyPalette } from "@/lib/sky";
+import { useStudyTheme } from "@/hooks/useStudyTheme";
 
 interface LoadedGroupStats {
   groupId: string;
@@ -36,6 +37,7 @@ interface GroupStatsLoadError {
 }
 
 export function GroupStatsDashboard({ groupId }: { groupId: string }) {
+  const studyTheme = useStudyTheme();
   const { user, configured, loading: authLoading } = useAuth();
   const [loaded, setLoaded] = useState<LoadedGroupStats | null>(null);
   const [loadError, setLoadError] = useState<GroupStatsLoadError | null>(null);
@@ -103,7 +105,10 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
 
   return (
     <>
-      <SkyBackground palette={computeSkyPalette(0.35)} />
+      <SkyBackground
+        palette={computeSkyPalette(0.35)}
+        theme={studyTheme.theme}
+      />
       <main className="app-page-main relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
         <header className="mx-auto flex max-w-4xl items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
