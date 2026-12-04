@@ -686,6 +686,11 @@ body > div textarea {
   outline-offset: 1px;
 }
 
+.app-page-main select.tone-select {
+  border-color: transparent;
+  background-color: transparent;
+}
+
 .app-page-main [class*="border-white/"],
 .app-page-main [class*="border-indigo-"] { border-color: rgba(110, 231, 183, 0.18); }
 .app-page-main [class*="bg-indigo-"] { background-color: rgba(16, 185, 129, 0.13); }

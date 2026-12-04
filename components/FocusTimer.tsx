@@ -179,7 +179,7 @@ export function FocusTimer({
                   onToneChange(nextTone);
                 }
               }}
-              className="appearance-none bg-transparent pr-4 font-medium text-white outline-none"
+              className="tone-select appearance-none bg-transparent pr-4 font-medium text-white outline-none"
             >
               <option className="bg-slate-900" value="gentle">
                 Gentle
