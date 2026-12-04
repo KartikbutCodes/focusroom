@@ -802,12 +802,18 @@ body > div textarea {
   opacity: 0.58;
   filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.2));
   mask-image: radial-gradient(ellipse 78% 68% at 53% 68%, #000 18%, transparent 100%);
-  animation: focus-mesh-drift 22s ease-in-out infinite alternate;
+  animation: focus-mesh-drift 14s ease-in-out infinite alternate;
 }
 
 @keyframes focus-mesh-drift {
-  from { transform: translate3d(-0.4%, 0, 0) scaleY(0.98); }
-  to { transform: translate3d(0.4%, -1.2%, 0) scaleY(1.02); }
+  from {
+    transform: translate3d(-1.1%, 0.4%, 0) scaleY(0.96);
+    opacity: 0.48;
+  }
+  to {
+    transform: translate3d(1.1%, -2.2%, 0) scaleY(1.04);
+    opacity: 0.68;
+  }
 }
 
 .app-page-main header :where(span[class~="h-2.5"]) {
