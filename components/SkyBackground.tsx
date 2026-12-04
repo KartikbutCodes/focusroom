@@ -43,13 +43,20 @@ export function SkyBackground({ palette, mood = "idle" }: SkyBackgroundProps) {
         viewBox="0 0 1440 780"
         preserveAspectRatio="none"
       >
-        <g fill="none" stroke="currentColor" strokeWidth="1.15">
-          {horizontalLines.map((path, index) => (
-            <path key={`horizontal-${index}`} d={path} opacity="0.48" />
-          ))}
-          {verticalLines.map((path, index) => (
-            <path key={`vertical-${index}`} d={path} opacity="0.30" />
-          ))}
+        <g
+          className="focus-atmosphere-mesh-drift"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.15"
+        >
+          <g className="focus-atmosphere-mesh-pulse">
+            {horizontalLines.map((path, index) => (
+              <path key={`horizontal-${index}`} d={path} opacity="0.48" />
+            ))}
+            {verticalLines.map((path, index) => (
+              <path key={`vertical-${index}`} d={path} opacity="0.30" />
+            ))}
+          </g>
         </g>
       </svg>
     </div>

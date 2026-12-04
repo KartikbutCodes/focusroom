@@ -813,6 +813,9 @@ body > div textarea {
 
 /* FocusRoom's signal mesh and shared focus mark. */
 .focus-atmosphere-mesh {
+  --mesh-state-x: 0%;
+  --mesh-state-y: 0%;
+  --mesh-state-scale: 1;
   position: absolute;
   left: -7%;
   bottom: -17%;
@@ -822,45 +825,62 @@ body > div textarea {
   color: var(--mesh-color, #4df2a1);
   filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.2));
   mask-image: radial-gradient(ellipse 78% 68% at 53% 68%, #000 18%, transparent 100%);
-  transition: opacity 900ms ease, color 900ms ease, filter 900ms ease;
-  animation: focus-mesh-drift 32s ease-in-out infinite alternate;
+  transform:
+    translate3d(var(--mesh-state-x), var(--mesh-state-y), 0)
+    scaleY(var(--mesh-state-scale));
+  transform-origin: center bottom;
+  transition:
+    transform 2.2s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 1.6s ease,
+    color 1.6s ease,
+    filter 1.6s ease;
 }
 
-@keyframes focus-mesh-drift {
-  from { transform: translate3d(-0.25%, 0.2%, 0) scaleY(0.99); }
-  to { transform: translate3d(0.25%, -0.4%, 0) scaleY(1.01); }
+.focus-atmosphere-mesh-drift {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: focus-mesh-drift 26s ease-in-out infinite alternate;
 }
 
-.focus-atmosphere-mesh g {
+.focus-atmosphere-mesh-pulse {
   transform-box: fill-box;
   transform-origin: center;
 }
 
+@keyframes focus-mesh-drift {
+  from { transform: translate3d(-1.1%, 0.35%, 0) scaleY(0.97); }
+  to { transform: translate3d(1.1%, -1.15%, 0) scaleY(1.035); }
+}
+
 .focus-atmosphere[data-mood="idle"] .focus-atmosphere-mesh {
   --mesh-opacity: 0.32;
-  animation-duration: 34s;
+  --mesh-state-y: 0%;
+  --mesh-state-scale: 1;
 }
 
 .focus-atmosphere[data-mood="focus"] .focus-atmosphere-mesh {
-  --mesh-opacity: 0.7;
+  --mesh-opacity: 0.74;
+  --mesh-state-y: -5%;
+  --mesh-state-scale: 1.14;
   filter: drop-shadow(0 0 16px rgba(16, 185, 129, 0.34));
-  animation-duration: 8s;
 }
 
 .focus-atmosphere[data-mood="break"] .focus-atmosphere-mesh {
   --mesh-opacity: 0.3;
+  --mesh-state-y: -1%;
+  --mesh-state-scale: 1.02;
   filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.14));
-  animation-duration: 28s;
 }
 
 .focus-atmosphere[data-mood="distraction"] .focus-atmosphere-mesh {
   --mesh-color: #f4bd72;
-  --mesh-opacity: 0.64;
+  --mesh-opacity: 0.7;
+  --mesh-state-y: 2%;
+  --mesh-state-scale: 0.88;
   filter: drop-shadow(0 0 18px rgba(244, 189, 114, 0.36));
-  animation-duration: 6s;
 }
 
-.focus-atmosphere[data-mood="distraction"] .focus-atmosphere-mesh g {
+.focus-atmosphere[data-mood="distraction"] .focus-atmosphere-mesh-pulse {
   animation: focus-mesh-attention 1.8s ease-in-out 3;
 }
 
@@ -871,11 +891,12 @@ body > div textarea {
 
 .focus-atmosphere[data-mood="completion"] .focus-atmosphere-mesh {
   --mesh-opacity: 0.54;
+  --mesh-state-y: -4%;
+  --mesh-state-scale: 1.1;
   filter: drop-shadow(0 0 14px rgba(77, 242, 161, 0.3));
-  animation-duration: 12s;
 }
 
-.focus-atmosphere[data-mood="completion"] .focus-atmosphere-mesh g {
+.focus-atmosphere[data-mood="completion"] .focus-atmosphere-mesh-pulse {
   animation: focus-mesh-completion 1.1s ease-out 2;
 }
 
@@ -885,12 +906,13 @@ body > div textarea {
 }
 
 .focus-atmosphere[data-mood="milestone"] .focus-atmosphere-mesh {
-  --mesh-opacity: 0.82;
+  --mesh-opacity: 0.88;
+  --mesh-state-y: -8%;
+  --mesh-state-scale: 1.2;
   filter: drop-shadow(0 0 24px rgba(77, 242, 161, 0.52));
-  animation-duration: 9s;
 }
 
-.focus-atmosphere[data-mood="milestone"] .focus-atmosphere-mesh g {
+.focus-atmosphere[data-mood="milestone"] .focus-atmosphere-mesh-pulse {
   animation: focus-mesh-milestone 1.2s cubic-bezier(0.2, 0.75, 0.25, 1) 3;
 }
 
@@ -1000,19 +1022,46 @@ body > div textarea {
     height: 72%;
   }
 
-  .focus-atmosphere[data-mood="idle"] .focus-atmosphere-mesh { --mesh-opacity: 0.18; }
-  .focus-atmosphere[data-mood="focus"] .focus-atmosphere-mesh { --mesh-opacity: 0.46; }
-  .focus-atmosphere[data-mood="break"] .focus-atmosphere-mesh { --mesh-opacity: 0.18; }
-  .focus-atmosphere[data-mood="distraction"] .focus-atmosphere-mesh { --mesh-opacity: 0.42; }
-  .focus-atmosphere[data-mood="completion"] .focus-atmosphere-mesh { --mesh-opacity: 0.36; }
-  .focus-atmosphere[data-mood="milestone"] .focus-atmosphere-mesh { --mesh-opacity: 0.52; }
+  .focus-atmosphere[data-mood="idle"] .focus-atmosphere-mesh {
+    --mesh-opacity: 0.18;
+  }
+  .focus-atmosphere[data-mood="focus"] .focus-atmosphere-mesh {
+    --mesh-opacity: 0.46;
+    --mesh-state-y: -4%;
+    --mesh-state-scale: 1.1;
+  }
+  .focus-atmosphere[data-mood="break"] .focus-atmosphere-mesh {
+    --mesh-opacity: 0.18;
+    --mesh-state-y: -1%;
+    --mesh-state-scale: 1.01;
+  }
+  .focus-atmosphere[data-mood="distraction"] .focus-atmosphere-mesh {
+    --mesh-opacity: 0.42;
+    --mesh-state-y: 1%;
+    --mesh-state-scale: 0.92;
+  }
+  .focus-atmosphere[data-mood="completion"] .focus-atmosphere-mesh {
+    --mesh-opacity: 0.36;
+    --mesh-state-y: -3%;
+    --mesh-state-scale: 1.05;
+  }
+  .focus-atmosphere[data-mood="milestone"] .focus-atmosphere-mesh {
+    --mesh-opacity: 0.52;
+    --mesh-state-y: -6%;
+    --mesh-state-scale: 1.12;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .focus-atmosphere[data-mood] .focus-atmosphere-mesh,
-  .focus-atmosphere[data-mood] .focus-atmosphere-mesh g {
+  .focus-atmosphere[data-mood] .focus-atmosphere-mesh-drift,
+  .focus-atmosphere[data-mood] .focus-atmosphere-mesh-pulse {
     animation: none !important;
     transition: none !important;
+  }
+
+  .focus-atmosphere[data-mood] .focus-atmosphere-mesh {
+    transform: none;
   }
 }
 
