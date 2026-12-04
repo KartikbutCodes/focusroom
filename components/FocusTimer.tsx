@@ -120,31 +120,47 @@ export function FocusTimer({
           )}
         <label className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-slate-300">
           Tone
-          <select
-            aria-label="Distraction message tone"
-            value={tone}
-            onChange={(event) => {
-              const nextTone = event.currentTarget.value;
-              if (
-                nextTone === "gentle" ||
-                nextTone === "strict" ||
-                nextTone === "savage"
-              ) {
-                onToneChange(nextTone);
-              }
-            }}
-            className="bg-transparent font-medium text-white outline-none"
-          >
-            <option className="bg-slate-900" value="gentle">
-              Gentle
-            </option>
-            <option className="bg-slate-900" value="strict">
-              Strict
-            </option>
-            <option className="bg-slate-900" value="savage">
-              Savage
-            </option>
-          </select>
+          <span className="relative inline-flex items-center">
+            <select
+              aria-label="Distraction message tone"
+              value={tone}
+              onChange={(event) => {
+                const nextTone = event.currentTarget.value;
+                if (
+                  nextTone === "gentle" ||
+                  nextTone === "strict" ||
+                  nextTone === "savage"
+                ) {
+                  onToneChange(nextTone);
+                }
+              }}
+              className="appearance-none bg-transparent pr-4 font-medium text-white outline-none"
+            >
+              <option className="bg-slate-900" value="gentle">
+                Gentle
+              </option>
+              <option className="bg-slate-900" value="strict">
+                Strict
+              </option>
+              <option className="bg-slate-900" value="savage">
+                Savage
+              </option>
+            </select>
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute right-0 h-3 w-3 text-slate-300"
+              viewBox="0 0 16 16"
+              fill="none"
+            >
+              <path
+                d="m4 6 4 4 4-4"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.5"
+              />
+            </svg>
+          </span>
         </label>
       </div>
 

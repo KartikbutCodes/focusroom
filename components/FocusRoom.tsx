@@ -12,6 +12,7 @@ import { AccountMenu } from "@/components/AccountMenu";
 import { useAuth } from "@/components/AuthProvider";
 import { ExamCountdown } from "@/components/ExamCountdown";
 import { FocusTimer } from "@/components/FocusTimer";
+import { useGroupPresence } from "@/components/GroupPresenceProvider";
 import { NotesPanel } from "@/components/NotesPanel";
 import { PresetSelector } from "@/components/PresetSelector";
 import { SkyBackground } from "@/components/SkyBackground";
@@ -41,6 +42,7 @@ import {
   clearExamGoal,
   createSubject,
   deleteSubject,
+  detachJoinedGroupSession,
   getExamSnapshot,
   getJoinedGroupSessionSnapshot,
   getSelectedSubjectSnapshot,
@@ -125,6 +127,12 @@ function formatSessionSummary(session: StudySession): string {
 
 export function FocusRoom() {
   const { user } = useAuth();
+  const {
+    presenceByUserId,
+    connection: presenceConnection,
+    presenceSynced,
+    clockOffsetMs,
+  } = useGroupPresence();
   const activeGroupId = useSyncExternalStore(
     subscribeActiveGroup,
     getActiveGroupSnapshot,
@@ -188,6 +196,86 @@ export function FocusRoom() {
   }, [tone]);
 
   useEffect(() => unlockAudioAfterInteraction(), []);
+
+  // Re-sync a joined group session after refresh using the host's shared
+  // start time and latest clock offset, or continue our own timer if the host left.
+  useEffect(() => {
+    if (!hydrated || !joinedGroupSession) return;
+    const hostUserId = joinedGroupSession.hostUserId;
+    if (!hostUserId) return;
+    if (!user || activeGroupId !== joinedGroupSession.groupId) return;
+    if (presenceConnection !== "connected" || !presenceSynced) return;
+
+    const hostPresence = presenceByUserId[hostUserId];
+    if (
+      hostPresence &&
+      (hostPresence.status === "focusing" || hostPresence.status === "break") &&
+      hostPresence.phaseStartedAt !== null
+    ) {
+      if (clockOffsetMs === null) return;
+      const expectedLocalStartedAt = hostPresence.phaseStartedAt - clockOffsetMs;
+      const expectedPhase =
+        hostPresence.status === "focusing" ? "focus" : "break";
+      const expectedDurationMs = hostPresence.phaseDurationMs;
+      const latestTimer = getTimerSnapshot();
+      const expectedBreakMinutes =
+        typeof hostPresence.breakDurationMs === "number" &&
+        Number.isFinite(hostPresence.breakDurationMs)
+          ? clampMinutes(Math.round(hostPresence.breakDurationMs / 60_000), 1, 60)
+          : latestTimer.customDurations.breakMinutes;
+
+      const needsResync =
+        latestTimer.status === "running" &&
+        (latestTimer.phase !== expectedPhase ||
+          Math.abs((latestTimer.startedAt ?? 0) - expectedLocalStartedAt) > 1000 ||
+          latestTimer.durationMs !== expectedDurationMs ||
+          latestTimer.customDurations.breakMinutes !== expectedBreakMinutes);
+
+      if (needsResync) {
+        const resyncTimerId = window.setTimeout(() => {
+          const current = getTimerSnapshot();
+          if (current.status !== "running") return;
+          saveTimerState({
+            ...current,
+            presetId: "custom",
+            customDurations: {
+              ...current.customDurations,
+              breakMinutes: expectedBreakMinutes,
+            },
+            phase: expectedPhase,
+            startedAt: expectedLocalStartedAt,
+            durationMs: expectedDurationMs,
+            remainingMsWhenPaused: null,
+            sessionStartedAt:
+              expectedPhase === "focus" ? expectedLocalStartedAt : null,
+            sessionPlannedMs:
+              expectedPhase === "focus" ? expectedDurationMs : null,
+          });
+        }, 0);
+        return () => window.clearTimeout(resyncTimerId);
+      }
+      return;
+    }
+
+    // Host is missing or idle — wait briefly for presence sync, then detach
+    // without resetting the user's running timer.
+    const detachTimerId = window.setTimeout(() => {
+      detachJoinedGroupSession();
+      setGroupSyncNotice(
+        `${joinedGroupSession.nickname}'s session ended — continuing your own timer.`,
+      );
+    }, 2500);
+    return () => window.clearTimeout(detachTimerId);
+  }, [
+    hydrated,
+    joinedGroupSession,
+    user,
+    activeGroupId,
+    presenceConnection,
+    presenceSynced,
+    presenceByUserId,
+    clockOffsetMs,
+  ]);
   // Controls the notes drawer on narrow screens; on lg+ the panel is always visible.
   const [notesOpen, setNotesOpen] = useState(false);
 
@@ -213,6 +301,7 @@ export function FocusRoom() {
       if (!user?.id || !activeGroupId) return;
       for (const session of sessions) {
         void recordGroupSession({
+          id: session.id,
           group_id: activeGroupId,
           user_id: user.id,
           started_at: new Date(session.startedAt).toISOString(),
@@ -221,7 +310,11 @@ export function FocusRoom() {
           distractions: session.distractions ?? null,
           away_ms: session.awayMs ?? null,
         }).then((result) => {
-          if (!result.success) {
+          if (!result.success && result.rejected) {
+            setGroupSyncNotice(
+              "Session saved locally, but skipped for group stats (rejected as invalid or too old).",
+            );
+          } else if (!result.success) {
             setGroupSyncNotice(
               "Group stats couldn’t sync. Your session is saved locally.",
             );

@@ -74,7 +74,19 @@ function generateId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+  // Fallback RFC 4122 v4 UUID for non-secure HTTP contexts (e.g. LAN dev).
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0"));
+  return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex.slice(6, 8).join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10, 16).join("")}`;
 }
 
 function ensureStorageListener(): void {
@@ -568,10 +580,20 @@ export function startJoinedGroupSession(
   groupId: string,
   nickname: string,
   timerState: PersistedTimerState,
+  hostDetails?: {
+    hostUserId: string;
+    hostPhaseStartedAt: number;
+    hostPhaseDurationMs: number;
+    hostBreakDurationMs?: number;
+  },
 ): void {
   joinedGroupSessionCache = {
     groupId,
+    hostUserId: hostDetails?.hostUserId,
     nickname,
+    hostPhaseStartedAt: hostDetails?.hostPhaseStartedAt,
+    hostPhaseDurationMs: hostDetails?.hostPhaseDurationMs,
+    hostBreakDurationMs: hostDetails?.hostBreakDurationMs,
     originalTimerState: getTimerSnapshot(),
   };
   writeJson(STORAGE_KEYS.joinedGroupSession, joinedGroupSessionCache);
@@ -586,6 +608,18 @@ export function leaveJoinedGroupSession(): void {
   removeKey(STORAGE_KEYS.joinedGroupSession);
   joinedGroupSessionListeners.forEach((listener) => listener());
   saveTimerState(joined.originalTimerState);
+}
+
+/**
+ * Clears the joined-session link without resetting the running timer,
+ * so the user's own timer continues if the host's session ended.
+ */
+export function detachJoinedGroupSession(): void {
+  const joined = getJoinedGroupSessionSnapshot();
+  if (!joined) return;
+  joinedGroupSessionCache = null;
+  removeKey(STORAGE_KEYS.joinedGroupSession);
+  joinedGroupSessionListeners.forEach((listener) => listener());
 }
 
 export function getNoteForSubject(subjectId: string): SubjectNote | null {

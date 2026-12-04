@@ -14,6 +14,8 @@ export interface GroupPresenceState {
   status: GroupPresenceStatus;
   phaseStartedAt: number | null;
   phaseDurationMs: number;
+  breakDurationMs?: number;
+  completedFocusCount?: number;
   presetLabel: string;
   timeBase?: "server";
   subjectName?: string;
@@ -55,6 +57,7 @@ export async function estimateServerClockOffset(): Promise<number> {
     }
 
     const latencyMs = completedAt - startedAt;
+    if (latencyMs > 2000) continue;
     const localMidpoint = requestStartedAt + (localFinishedAt - requestStartedAt) / 2;
     const offsetMs = serverTimeMs - localMidpoint;
     if (!bestSample || latencyMs < bestSample.latencyMs) {
@@ -62,7 +65,11 @@ export async function estimateServerClockOffset(): Promise<number> {
     }
   }
 
-  if (!bestSample) throw new Error("Could not estimate the server clock.");
+  if (!bestSample) {
+    throw new Error(
+      "Could not estimate the server clock (all samples took over 2s).",
+    );
+  }
   return bestSample.offsetMs;
 }
 
@@ -83,6 +90,42 @@ function isPresenceState(value: unknown): value is GroupPresenceState {
   );
 }
 
+function isUnauthorizedError(error: unknown): boolean {
+  const message =
+    error instanceof Error
+      ? error.message.toLowerCase()
+      : typeof error === "string"
+        ? error.toLowerCase()
+        : "";
+  return (
+    message.includes("unauthorized") ||
+    message.includes("not authorized") ||
+    message.includes("forbidden") ||
+    message.includes("permission") ||
+    message.includes("401") ||
+    message.includes("403") ||
+    message.includes("jwt")
+  );
+}
+
+function formatSubscribeError(
+  status: REALTIME_SUBSCRIBE_STATES,
+  error?: Error,
+): string {
+  if (isUnauthorizedError(error)) {
+    return "You don't have permission for live presence in this group, or your session expired. Retrying…";
+  }
+  if (status === "TIMED_OUT") {
+    return "Live presence connection timed out. Retrying…";
+  }
+  if (status === "CHANNEL_ERROR") {
+    return error?.message
+      ? `Live presence error: ${error.message}. Retrying…`
+      : "Live presence couldn't connect. Retrying…";
+  }
+  return "Live presence disconnected. Retrying…";
+}
+
 export function connectGroupPresence(
   groupId: string,
   userId: string,
@@ -91,21 +134,43 @@ export function connectGroupPresence(
   track: (state: GroupPresenceState) => void;
   close: () => void;
 } | null {
-  const client = getSupabaseBrowserClient();
-  if (!client) return null;
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return null;
+  const client = supabase;
 
   let active = true;
   let subscribed = false;
+  let channel: RealtimeChannel | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let retryAttempt = 0;
   let currentState: GroupPresenceState | null = null;
   let trackedSignature: string | null = null;
   let clockOffsetMs: number | null = null;
-  const channel: RealtimeChannel = client.channel(`group:${groupId}`, {
-    config: { presence: { key: userId } },
-  });
+  let offsetRefreshInFlight = false;
+  let hiddenAt: number | null =
+    typeof document !== "undefined" && document.visibilityState === "hidden"
+      ? Date.now()
+      : null;
 
-  function reportPresence() {
+  function clearRetryTimer() {
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  }
+
+  function teardownChannel() {
+    subscribed = false;
+    if (channel) {
+      const oldChannel = channel;
+      channel = null;
+      void client.removeChannel(oldChannel);
+    }
+  }
+
+  function reportPresence(activeChannel: RealtimeChannel) {
     const mapped: Record<string, GroupPresenceState> = {};
-    const state = channel.presenceState<Record<string, unknown>>();
+    const state = activeChannel.presenceState<Record<string, unknown>>();
     for (const presences of Object.values(state)) {
       for (const presence of presences) {
         if (isPresenceState(presence)) {
@@ -117,7 +182,8 @@ export function connectGroupPresence(
   }
 
   function trackCurrent(force = false) {
-    if (!active || !subscribed || !currentState) return;
+    if (!active || !subscribed || !currentState || !channel) return;
+    const activeChannel = channel;
     const serverState: GroupPresenceState = {
       ...currentState,
       phaseStartedAt:
@@ -129,14 +195,14 @@ export function connectGroupPresence(
     const signature = JSON.stringify(serverState);
     if (!force && signature === trackedSignature) return;
     trackedSignature = signature;
-    void channel.track(serverState).then((result) => {
-      if (!active || result === "ok") return;
+    void activeChannel.track(serverState).then((result) => {
+      if (!active || channel !== activeChannel || result === "ok") return;
       callbacks.onConnection(
         "reconnecting",
         "Live presence could not update. Reconnecting…",
       );
     }).catch((error: unknown) => {
-      if (!active) return;
+      if (!active || channel !== activeChannel) return;
       callbacks.onConnection(
         "reconnecting",
         error instanceof Error ? error.message : "Live presence could not update.",
@@ -144,60 +210,166 @@ export function connectGroupPresence(
     });
   }
 
-  channel.on("presence", { event: "sync" }, reportPresence);
-  channel.on("presence", { event: "leave" }, ({ leftPresences, currentPresences }) => {
-    const stillPresent = new Set(
-      currentPresences
-        .filter(isPresenceState)
-        .map((presence) => presence.userId),
-    );
-    const leftUserIds = new Set<string>();
-    for (const presence of leftPresences) {
-      if (isPresenceState(presence) && !stillPresent.has(presence.userId)) {
-        leftUserIds.add(presence.userId);
-      }
-    }
-    if (leftUserIds.size > 0) callbacks.onLeave([...leftUserIds]);
-  });
-  channel.subscribe((status: REALTIME_SUBSCRIBE_STATES, error?: Error) => {
-    if (!active) return;
-    if (status === "SUBSCRIBED") {
-      subscribed = true;
-      callbacks.onConnection("connected");
-      trackCurrent(true);
-      reportPresence();
-      void estimateServerClockOffset()
-        .then((offsetMs) => {
-          if (!active) return;
-          clockOffsetMs = offsetMs;
-          callbacks.onClockOffset(offsetMs);
+  function refreshClockOffset(expectedChannel: RealtimeChannel | null) {
+    if (!active || offsetRefreshInFlight) return;
+    offsetRefreshInFlight = true;
+    const hadOffset = clockOffsetMs !== null;
+    void estimateServerClockOffset()
+      .then((offsetMs) => {
+        if (!active || (expectedChannel && channel !== expectedChannel)) return;
+        clockOffsetMs = offsetMs;
+        callbacks.onClockOffset(offsetMs);
+        // Only send a presence update if we previously lacked an offset for an active phase.
+        if (!hadOffset && currentState?.phaseStartedAt !== null) {
           trackCurrent(true);
-        })
-        .catch((error: unknown) => {
-          if (!active) return;
+        }
+      })
+      .catch((clockError: unknown) => {
+        if (!active || (expectedChannel && channel !== expectedChannel)) return;
+        if (!hadOffset) {
           clockOffsetMs = null;
-          callbacks.onClockOffset(
-            null,
-            error instanceof Error
-              ? `Session sync unavailable: ${error.message}`
-              : "Session sync unavailable. Check your connection and try again.",
-          );
-          trackCurrent(true);
-        });
+        }
+        callbacks.onClockOffset(
+          hadOffset ? clockOffsetMs : null,
+          clockError instanceof Error
+            ? `Session sync unavailable: ${clockError.message}`
+            : "Session sync unavailable. Check your connection and try again.",
+        );
+      })
+      .finally(() => {
+        offsetRefreshInFlight = false;
+      });
+  }
+
+  function scheduleRetry(notice: string) {
+    if (!active || retryTimer !== null) return;
+    const delayMs = Math.min(30_000, 1000 * 2 ** retryAttempt);
+    retryAttempt += 1;
+    callbacks.onConnection("reconnecting", notice);
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (!active) return;
+      void connect();
+    }, delayMs);
+  }
+
+  async function connect() {
+    if (!active) return;
+    clearRetryTimer();
+    teardownChannel();
+
+    try {
+      await client.realtime.setAuth();
+    } catch (error: unknown) {
+      if (!active) return;
+      const notice = isUnauthorizedError(error)
+        ? "Live presence authorization failed. Retrying…"
+        : "Couldn't authenticate live presence. Retrying…";
+      scheduleRetry(notice);
       return;
     }
-    subscribed = false;
-    callbacks.onConnection(
-      status === "CLOSED" ? "offline" : "reconnecting",
-      error?.message,
-    );
-  });
 
-  function handleReconnect() {
-    if (document.visibilityState === "visible") trackCurrent(true);
+    if (!active) return;
+
+    const topic = `group:${groupId}`;
+    for (const existing of client.getChannels()) {
+      if (existing.topic === topic || existing.topic === `realtime:${topic}`) {
+        void client.removeChannel(existing);
+      }
+    }
+
+    const nextChannel: RealtimeChannel = client.channel(topic, {
+      config: { private: true, presence: { key: userId } },
+    });
+    channel = nextChannel;
+
+    nextChannel.on("presence", { event: "sync" }, () => {
+      if (!active || channel !== nextChannel) return;
+      reportPresence(nextChannel);
+    });
+    nextChannel.on(
+      "presence",
+      { event: "leave" },
+      ({ leftPresences, currentPresences }) => {
+        if (!active || channel !== nextChannel) return;
+        const stillPresent = new Set(
+          currentPresences
+            .filter(isPresenceState)
+            .map((presence) => presence.userId),
+        );
+        const leftUserIds = new Set<string>();
+        for (const presence of leftPresences) {
+          if (isPresenceState(presence) && !stillPresent.has(presence.userId)) {
+            leftUserIds.add(presence.userId);
+          }
+        }
+        if (leftUserIds.size > 0) callbacks.onLeave([...leftUserIds]);
+      },
+    );
+    nextChannel.subscribe((status: REALTIME_SUBSCRIBE_STATES, error?: Error) => {
+      if (!active || channel !== nextChannel) return;
+      if (status === "SUBSCRIBED") {
+        subscribed = true;
+        retryAttempt = 0;
+        clearRetryTimer();
+        callbacks.onConnection("connected");
+        trackCurrent(true);
+        reportPresence(nextChannel);
+        refreshClockOffset(nextChannel);
+        return;
+      }
+      subscribed = false;
+      if (
+        status === "CHANNEL_ERROR" ||
+        status === "TIMED_OUT" ||
+        status === "CLOSED"
+      ) {
+        const notice = formatSubscribeError(status, error);
+        teardownChannel();
+        scheduleRetry(notice);
+      }
+    });
   }
-  window.addEventListener("online", handleReconnect);
-  document.addEventListener("visibilitychange", handleReconnect);
+
+  void connect();
+
+  const clockInterval = setInterval(() => {
+    if (!active || !subscribed || !channel) return;
+    refreshClockOffset(channel);
+  }, 10 * 60_000);
+
+  function handleOnline() {
+    if (!active) return;
+    if (subscribed && channel) {
+      refreshClockOffset(channel);
+      return;
+    }
+    retryAttempt = 0;
+    void connect();
+  }
+
+  function handleVisibilityChange() {
+    if (!active) return;
+    if (document.visibilityState === "hidden") {
+      hiddenAt = Date.now();
+      return;
+    }
+    if (document.visibilityState === "visible") {
+      const hiddenDurationMs = hiddenAt !== null ? Date.now() - hiddenAt : 0;
+      hiddenAt = null;
+      if (subscribed && channel) {
+        if (hiddenDurationMs > 60_000) {
+          refreshClockOffset(channel);
+        }
+        return;
+      }
+      retryAttempt = 0;
+      void connect();
+    }
+  }
+
+  window.addEventListener("online", handleOnline);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
 
   return {
     track(state) {
@@ -206,10 +378,11 @@ export function connectGroupPresence(
     },
     close() {
       active = false;
-      subscribed = false;
-      window.removeEventListener("online", handleReconnect);
-      document.removeEventListener("visibilitychange", handleReconnect);
-      void client.removeChannel(channel);
+      clearInterval(clockInterval);
+      clearRetryTimer();
+      teardownChannel();
+      window.removeEventListener("online", handleOnline);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     },
   };
 }

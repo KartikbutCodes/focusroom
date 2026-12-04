@@ -16,6 +16,7 @@ export interface GroupMember {
 }
 
 export interface GroupSessionInsert {
+  id: string;
   group_id: string;
   user_id: string;
   started_at: string;
@@ -41,6 +42,7 @@ export interface GroupSessionsResult {
 
 export interface GroupSessionWriteResult {
   success: boolean;
+  rejected?: boolean;
   error?: string;
   metricsAvailable?: boolean;
 }
@@ -60,13 +62,7 @@ export function groupErrorMessage(error: unknown): string {
           : typeof errorRecord?.error_description === "string"
             ? errorRecord.error_description
             : "";
-  const details =
-    typeof errorRecord?.details === "string" ? errorRecord.details : "";
-  const hint = typeof errorRecord?.hint === "string" ? errorRecord.hint : "";
   const code = typeof errorRecord?.code === "string" ? errorRecord.code : "";
-  const description = [message, details, hint && `Hint: ${hint}`]
-    .filter(Boolean)
-    .join(" ");
   const lower = message.toLowerCase();
   if (
     lower.includes("invalid invite code") ||
@@ -81,12 +77,31 @@ export function groupErrorMessage(error: unknown): string {
   ) {
     return "Can't reach Supabase right now. Try again when you're connected.";
   }
-  if (description) return description;
-  if (code) return `The group request failed (${code}).`;
-  if (error !== null && error !== undefined && typeof error !== "object") {
-    return String(error);
+  if (
+    code === "42501" ||
+    lower.includes("row-level security") ||
+    lower.includes("permission denied") ||
+    lower.includes("not authorized")
+  ) {
+    return "You don't have permission to do that in this group.";
   }
-  return "The group request failed. Please try again.";
+  if (code === "23505" || lower.includes("duplicate key")) {
+    return "That item already exists.";
+  }
+  if (
+    code === "23514" ||
+    lower.includes("violates check constraint") ||
+    lower.includes("value too long")
+  ) {
+    return "One of the values is outside the allowed length or range.";
+  }
+  if (code === "PGRST116") {
+    return "That group could not be found.";
+  }
+  if (message && !code.startsWith("PGRST") && !code.startsWith("22") && !code.startsWith("23")) {
+    return message;
+  }
+  return "Something went wrong with the group request. Please try again.";
 }
 
 function isMissingDistractionMetricsColumn(error: unknown): boolean {
@@ -263,6 +278,51 @@ export async function listGroupSessions(
   }
 }
 
+function getErrorCode(error: unknown): string {
+  const record =
+    typeof error === "object" && error !== null
+      ? (error as Record<string, unknown>)
+      : null;
+  return typeof record?.code === "string" ? record.code : "";
+}
+
+function getErrorMessageText(error: unknown): string {
+  const record =
+    typeof error === "object" && error !== null
+      ? (error as Record<string, unknown>)
+      : null;
+  return typeof record?.message === "string"
+    ? record.message.toLowerCase()
+    : error instanceof Error
+      ? error.message.toLowerCase()
+      : "";
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return getErrorCode(error) === "23505";
+}
+
+function isRejectedRowError(error: unknown): boolean {
+  const code = getErrorCode(error);
+  const message = getErrorMessageText(error);
+  if (
+    code === "P0001" ||
+    code === "23514" ||
+    code === "23502" ||
+    code === "23503" ||
+    code.startsWith("22")
+  ) {
+    return true;
+  }
+  return (
+    message.includes("future") ||
+    message.includes("too old") ||
+    message.includes("2 days") ||
+    message.includes("impossibly long") ||
+    message.includes("violates check constraint")
+  );
+}
+
 export async function recordGroupSession(
   session: GroupSessionInsert,
 ): Promise<GroupSessionWriteResult> {
@@ -277,22 +337,39 @@ export async function recordGroupSession(
         };
       }
       const { error } = await client.from("group_sessions").insert(session);
-      if (!error) return { success: true, metricsAvailable: true };
+      if (!error || isDuplicateKeyError(error)) {
+        return { success: true, metricsAvailable: true };
+      }
       if (isMissingDistractionMetricsColumn(error)) {
         const { error: legacyError } = await client
           .from("group_sessions")
           .insert({
+            id: session.id,
             group_id: session.group_id,
             user_id: session.user_id,
             started_at: session.started_at,
             focused_ms: session.focused_ms,
             completed: session.completed,
           });
-        if (!legacyError) {
+        if (!legacyError || isDuplicateKeyError(legacyError)) {
           return { success: true, metricsAvailable: false };
+        }
+        if (isRejectedRowError(legacyError)) {
+          return {
+            success: false,
+            rejected: true,
+            error: groupErrorMessage(legacyError),
+          };
         }
         lastError = legacyError;
         continue;
+      }
+      if (isRejectedRowError(error)) {
+        return {
+          success: false,
+          rejected: true,
+          error: groupErrorMessage(error),
+        };
       }
       lastError = error;
     } catch (error: unknown) {

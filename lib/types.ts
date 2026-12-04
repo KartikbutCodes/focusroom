@@ -51,7 +51,11 @@ export interface PersistedTimerState {
 
 export interface JoinedGroupSession {
   groupId: string;
+  hostUserId?: string;
   nickname: string;
+  hostPhaseStartedAt?: number;
+  hostPhaseDurationMs?: number;
+  hostBreakDurationMs?: number;
   originalTimerState: PersistedTimerState;
 }
 

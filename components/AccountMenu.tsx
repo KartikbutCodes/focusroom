@@ -161,8 +161,8 @@ export function AccountMenu() {
           ) : (
             <form onSubmit={updateNickname} className="space-y-3">
               <label className="block text-xs text-slate-300">
-                Nickname
-                <input required maxLength={32} value={nickname} onChange={(event) => setNickname(event.target.value)} className="mt-1.5 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white" />
+                Nickname (2-20 characters)
+                <input required minLength={2} maxLength={20} value={nickname} onChange={(event) => setNickname(event.target.value)} className="mt-1.5 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white" />
               </label>
               <button disabled={busy} className="w-full rounded-lg bg-indigo-400/20 px-3 py-2 text-sm text-indigo-100 disabled:opacity-50">
                 Save nickname
@@ -283,8 +283,8 @@ export function AccountMenu() {
             <>
               <form onSubmit={submit} className="space-y-3">
                 {mode === "signup" && (
-                  <label className="block text-xs text-slate-300">Nickname
-                    <input required maxLength={32} value={nickname} onChange={(event) => setNickname(event.target.value)} className="mt-1.5 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white" />
+                  <label className="block text-xs text-slate-300">Nickname (2-20 characters)
+                    <input required minLength={2} maxLength={20} value={nickname} onChange={(event) => setNickname(event.target.value)} className="mt-1.5 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white" />
                   </label>
                 )}
                 <label className="block text-xs text-slate-300">Email

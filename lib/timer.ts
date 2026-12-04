@@ -102,6 +102,8 @@ export function createJoinedFocusState(
   startedAt: number,
   durationMs: number,
   activeSubjectId: string | null,
+  breakDurationMs?: number,
+  completedFocusCount = 0,
 ): PersistedTimerState | null {
   const durationMinutes = Math.round(durationMs / 60_000);
   if (
@@ -114,9 +116,14 @@ export function createJoinedFocusState(
     return null;
   }
 
+  const breakMinutes =
+    typeof breakDurationMs === "number" && Number.isFinite(breakDurationMs)
+      ? clampMinutes(Math.round(breakDurationMs / 60_000), 1, 60)
+      : current.customDurations.breakMinutes;
+
   const customDurations = {
-    ...current.customDurations,
     focusMinutes: durationMinutes,
+    breakMinutes,
   };
   return {
     ...resetFocusTracking(current, Date.now()),
@@ -127,7 +134,7 @@ export function createJoinedFocusState(
     startedAt,
     durationMs,
     remainingMsWhenPaused: null,
-    completedFocusCount: 0,
+    completedFocusCount: Math.max(0, Math.floor(completedFocusCount)),
     sessionStartedAt: startedAt,
     sessionPlannedMs: durationMs,
     accumulatedFocusMs: 0,

@@ -15,7 +15,7 @@ import {
   type GroupPresenceConnection,
   type GroupPresenceState,
 } from "@/lib/presence";
-import { TIMER_PRESETS } from "@/lib/timer";
+import { getPhaseDurationMs, TIMER_PRESETS } from "@/lib/timer";
 import {
   getActiveGroupSnapshot,
   getServerActiveGroupSnapshot,
@@ -35,6 +35,7 @@ interface GroupPresenceContextValue {
   presenceByUserId: Record<string, GroupPresenceState>;
   lastSeenByUserId: Record<string, number>;
   connection: GroupPresenceConnection;
+  presenceSynced: boolean;
   clockOffsetMs: number | null;
   error: string | null;
 }
@@ -45,6 +46,7 @@ interface PresenceSnapshot {
   members: Record<string, GroupPresenceState>;
   lastSeen: Record<string, number>;
   connection: GroupPresenceConnection;
+  presenceSynced: boolean;
   clockOffsetMs: number | null;
   error: string | null;
 }
@@ -56,6 +58,7 @@ const INITIAL_SNAPSHOT: PresenceSnapshot = {
   members: EMPTY_MEMBERS,
   lastSeen: {},
   connection: "offline",
+  presenceSynced: false,
   clockOffsetMs: null,
   error: null,
 };
@@ -115,6 +118,12 @@ export function GroupPresenceProvider({
       phaseStartedAt:
         timer.status === "running" ? timer.startedAt : null,
       phaseDurationMs: timer.durationMs,
+      breakDurationMs: getPhaseDurationMs(
+        timer.presetId,
+        timer.customDurations,
+        "break",
+      ),
+      completedFocusCount: timer.completedFocusCount,
       presetLabel: TIMER_PRESETS[timer.presetId].label,
       ...(shareSubject && status === "focusing" && subject
         ? { subjectName: subject.name }
@@ -129,6 +138,8 @@ export function GroupPresenceProvider({
     timer.startedAt,
     timer.durationMs,
     timer.presetId,
+    timer.customDurations,
+    timer.completedFocusCount,
     shareSubject,
     subject,
   ]);
@@ -153,6 +164,7 @@ export function GroupPresenceProvider({
               previous.groupId === groupId
                 ? previous.connection
                 : "connecting",
+            presenceSynced: true,
             clockOffsetMs:
               previous.groupId === groupId
                 ? previous.clockOffsetMs
@@ -177,6 +189,8 @@ export function GroupPresenceProvider({
                 previous.groupId === groupId
                   ? previous.connection
                   : "connecting",
+              presenceSynced:
+                previous.groupId === groupId ? previous.presenceSynced : false,
               clockOffsetMs:
                 previous.groupId === groupId
                   ? previous.clockOffsetMs
@@ -197,6 +211,8 @@ export function GroupPresenceProvider({
               previous.groupId === groupId
                 ? previous.connection
                 : "connecting",
+            presenceSynced:
+              previous.groupId === groupId ? previous.presenceSynced : false,
             clockOffsetMs,
             error: clockError ?? null,
           }));
@@ -210,13 +226,19 @@ export function GroupPresenceProvider({
             lastSeen:
               previous.groupId === groupId ? previous.lastSeen : {},
             connection: nextConnection,
+            presenceSynced:
+              nextConnection === "connected" && previous.groupId === groupId
+                ? previous.presenceSynced
+                : false,
             clockOffsetMs:
               previous.groupId === groupId
                 ? previous.clockOffsetMs
                 : null,
             error:
-              nextError ??
-              (previous.groupId === groupId ? previous.error : null),
+              nextConnection === "connected"
+                ? (nextError ?? null)
+                : (nextError ??
+                  (previous.groupId === groupId ? previous.error : null)),
           }));
         },
       },
@@ -248,6 +270,7 @@ export function GroupPresenceProvider({
       lastSeenByUserId: activeSnapshot.lastSeen,
       clockOffsetMs: activeSnapshot.clockOffsetMs,
       connection,
+      presenceSynced: activeSnapshot.presenceSynced,
       error: activeSnapshot.error,
     }),
     [activeSnapshot, connection],

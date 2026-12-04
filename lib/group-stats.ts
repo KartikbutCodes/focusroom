@@ -43,6 +43,16 @@ export function getLocalWeekStart(date: Date): Date {
   return start;
 }
 
+export function getStreakWindowStart(date: Date, days = 365): Date {
+  const start = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  );
+  start.setDate(start.getDate() - Math.max(1, days));
+  return start;
+}
+
 function localDateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -140,7 +150,26 @@ export function calculateGroupStats(
     memberTotals.set(session.user_id, totals);
   }
 
-  const memberStats = members
+  const normalizedMembers = new Map<string, GroupStatsMember>();
+  for (const member of members) {
+    normalizedMembers.set(member.user_id, {
+      user_id: member.user_id,
+      nickname:
+        typeof member.nickname === "string" && member.nickname.trim()
+          ? member.nickname.trim()
+          : "Member",
+    });
+  }
+  for (const userId of memberTotals.keys()) {
+    if (!normalizedMembers.has(userId)) {
+      normalizedMembers.set(userId, {
+        user_id: userId,
+        nickname: "Former member",
+      });
+    }
+  }
+
+  const memberStats = Array.from(normalizedMembers.values())
     .map((member) => {
       const totals = memberTotals.get(member.user_id);
       const memberDistractions = totals?.distractionCount ?? 0;
@@ -161,7 +190,7 @@ export function calculateGroupStats(
     .sort(
       (a, b) =>
         b.focusedMs - a.focusedMs ||
-        a.nickname.localeCompare(b.nickname),
+        (a.nickname || "").localeCompare(b.nickname || ""),
     );
 
   return {

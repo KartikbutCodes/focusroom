@@ -21,10 +21,20 @@ import {
   getActiveGroupSnapshot,
   getSelectedSubjectSnapshot,
   getServerActiveGroupSnapshot,
+  getServerSelectedSubjectSnapshot,
+  getServerShareSubjectWithGroupSnapshot,
+  getServerSubjectsSnapshot,
+  getShareSubjectWithGroupSnapshot,
+  getSubjectsSnapshot,
   getTimerSnapshot,
   setActiveGroupId,
+  setSelectedSubjectId,
+  setShareSubjectWithGroup,
   startJoinedGroupSession,
   subscribeActiveGroup,
+  subscribeSelectedSubject,
+  subscribeShareSubjectWithGroup,
+  subscribeSubjects,
 } from "@/lib/storage";
 import { computeSkyPalette } from "@/lib/sky";
 import {
@@ -34,12 +44,6 @@ import {
 } from "@/lib/presence";
 import { createJoinedFocusState } from "@/lib/timer";
 import { useSyncExternalStore } from "react";
-import {
-  getServerShareSubjectWithGroupSnapshot,
-  getShareSubjectWithGroupSnapshot,
-  setShareSubjectWithGroup,
-  subscribeShareSubjectWithGroup,
-} from "@/lib/storage";
 
 function presenceLabel(status: GroupPresenceStatus): string {
   if (status === "focusing") return "Focusing";
@@ -62,6 +66,18 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
     getShareSubjectWithGroupSnapshot,
     getServerShareSubjectWithGroupSnapshot,
   );
+  const subjects = useSyncExternalStore(
+    subscribeSubjects,
+    getSubjectsSnapshot,
+    getServerSubjectsSnapshot,
+  );
+  const storedSelectedSubjectId = useSyncExternalStore(
+    subscribeSelectedSubject,
+    getSelectedSubjectSnapshot,
+    getServerSelectedSubjectSnapshot,
+  );
+  const selectedSubject =
+    subjects.find((subject) => subject.id === storedSelectedSubjectId) ?? null;
   const activeGroupId = useSyncExternalStore(
     subscribeActiveGroup,
     getActiveGroupSnapshot,
@@ -123,14 +139,15 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleCreate() {
-    if (!name.trim()) {
-      setError("Enter a group name.");
+    const trimmed = name.trim();
+    if (trimmed.length < 2 || trimmed.length > 40) {
+      setError("Group name must be between 2 and 40 characters.");
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const id = await createStudyGroup(name.trim());
+      const id = await createStudyGroup(trimmed);
       setActiveGroupId(id);
       setName("");
       const nextGroups = await listStudyGroups();
@@ -195,6 +212,13 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
       return;
     }
 
+    if (!selectedSubject) {
+      setError(
+        "Pick a subject first before joining a session so it can be saved to your stats.",
+      );
+      return;
+    }
+
     setJoiningUserId(member.user_id);
     setError(null);
     try {
@@ -209,7 +233,9 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
         getTimerSnapshot(),
         localStartedAt,
         shared.phaseDurationMs,
-        getSelectedSubjectSnapshot(),
+        selectedSubject.id,
+        shared.breakDurationMs,
+        shared.completedFocusCount ?? 0,
       );
       if (!joinedTimer) {
         setError("This focus session has an unsupported duration.");
@@ -217,7 +243,12 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
       }
 
       setActiveGroupId(selected.id);
-      startJoinedGroupSession(selected.id, member.nickname, joinedTimer);
+      startJoinedGroupSession(selected.id, member.nickname, joinedTimer, {
+        hostUserId: member.user_id,
+        hostPhaseStartedAt: shared.phaseStartedAt,
+        hostPhaseDurationMs: shared.phaseDurationMs,
+        hostBreakDurationMs: shared.breakDurationMs,
+      });
       router.push("/");
     } finally {
       setJoiningUserId(null);
@@ -297,8 +328,8 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                     className="rounded-2xl border border-white/12 bg-slate-950/60 p-4 backdrop-blur-md"
                   >
                     <label className="block text-xs text-slate-300">
-                      Create a group
-                      <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Study room" className="mt-2 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white" />
+                      Create a group (2–40 characters)
+                      <input value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={40} placeholder="Study room" className="mt-2 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white" />
                     </label>
                     <button disabled={busy} className="mt-3 w-full rounded-lg bg-indigo-400/20 px-3 py-2 text-xs font-medium text-indigo-100 disabled:opacity-50">Create</button>
                   </form>
@@ -378,6 +409,45 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                           </span>
                         </span>
                       </label>
+                      {!selectedSubject && (
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/20 bg-amber-300/10 px-3 py-2 text-xs text-amber-100">
+                          {subjects.length > 0 ? (
+                            <>
+                              <span>Pick a subject before joining a session:</span>
+                              <select
+                                aria-label="Pick a subject before joining"
+                                value=""
+                                onChange={(event) => {
+                                  if (event.target.value) {
+                                    setSelectedSubjectId(event.target.value);
+                                    setError(null);
+                                  }
+                                }}
+                                className="rounded-lg border border-white/15 bg-slate-950/70 px-2.5 py-1 text-xs text-white"
+                              >
+                                <option value="">Select subject…</option>
+                                {subjects.map((subject) => (
+                                  <option key={subject.id} value={subject.id}>
+                                    {subject.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </>
+                          ) : (
+                            <>
+                              <span>
+                                Create and select a subject on the Timer page before joining a session.
+                              </span>
+                              <Link
+                                href="/"
+                                className="rounded-full border border-amber-200/30 px-2.5 py-0.5 text-[11px] font-medium text-amber-50 hover:bg-amber-200/10"
+                              >
+                                Go to Timer
+                              </Link>
+                            </>
+                          )}
+                        </div>
+                      )}
                       {members.length === 0 ? (
                         <p className="mt-3 text-sm text-slate-300">No members found.</p>
                       ) : (

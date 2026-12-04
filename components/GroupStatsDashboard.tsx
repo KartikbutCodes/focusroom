@@ -16,6 +16,7 @@ import {
   calculateGroupStats,
   formatGroupFocusedTime,
   getLocalWeekStart,
+  getStreakWindowStart,
   type GroupStats,
 } from "@/lib/group-stats";
 import { computeSkyPalette } from "@/lib/sky";
@@ -45,12 +46,13 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
     let active = true;
     const now = new Date();
     const weekStart = getLocalWeekStart(now).toISOString();
+    const streakStart = getStreakWindowStart(now).toISOString();
 
     void Promise.all([
       getStudyGroup(groupId),
       listGroupMembers(groupId),
       listGroupSessions(groupId, { since: weekStart }),
-      listGroupSessions(groupId, { completedOnly: true }),
+      listGroupSessions(groupId, { since: streakStart, completedOnly: true }),
     ])
       .then(([group, members, weeklySessions, completedSessions]) => {
         if (!active) return;

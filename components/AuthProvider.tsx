@@ -92,6 +92,27 @@ function authErrorMessage(error: unknown): string {
     return "Email or password is incorrect.";
   }
   if (
+    lower.includes("weak_password") ||
+    lower.includes("password should be at least")
+  ) {
+    return "Choose a stronger password (at least 6 characters).";
+  }
+  if (lower.includes("invalid format") || lower.includes("unable to validate email")) {
+    return "Enter a valid email address.";
+  }
+  if (
+    lower.includes("row-level security") ||
+    lower.includes("permission denied")
+  ) {
+    return "You don't have permission to update this profile.";
+  }
+  if (
+    lower.includes("violates check constraint") ||
+    lower.includes("value too long")
+  ) {
+    return "Nickname must be between 2 and 20 characters.";
+  }
+  if (
     lower.includes("fetch") ||
     lower.includes("network") ||
     lower.includes("failed to fetch") ||
@@ -181,9 +202,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const client = getSupabaseBrowserClient();
       if (!client) return "Supabase is not configured.";
       const cleanNickname = nickname.trim();
-      if (!cleanNickname) return "Enter a nickname.";
-      if (cleanNickname.length > 32)
-        return "Nickname must be 32 characters or fewer.";
+      if (cleanNickname.length < 2 || cleanNickname.length > 20) {
+        return "Nickname must be between 2 and 20 characters.";
+      }
       try {
         const { data, error } = await client.auth.signUp({
           email: email.trim(),
@@ -343,9 +364,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const client = getSupabaseBrowserClient();
       if (!client || !user) return "Sign in to save a nickname.";
       const cleanNickname = nickname.trim();
-      if (!cleanNickname) return "Enter a nickname.";
-      if (cleanNickname.length > 32)
-        return "Nickname must be 32 characters or fewer.";
+      if (cleanNickname.length < 2 || cleanNickname.length > 20) {
+        return "Nickname must be between 2 and 20 characters.";
+      }
       const { error } = await client
         .from("profiles")
         .upsert(
