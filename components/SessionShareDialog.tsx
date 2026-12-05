@@ -31,75 +31,91 @@ export function SessionShareDialog({ session, streakDays, subjectName, onClose }
     canvas.height = 1920;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const gradient = ctx.createLinearGradient(0, 0, 1080, 1920);
-    gradient.addColorStop(0, "#050a08");
-    gradient.addColorStop(0.58, "#0b1610");
-    gradient.addColorStop(1, "#0b1d14");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 1080, 1920);
-    let seed = Math.floor(session.startedAt) >>> 0;
-    for (let i = 0; i < 180; i += 1) {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      const x = (seed / 0xffffffff) * 1080;
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      const y = (seed / 0xffffffff) * 1920;
-      const radius = 1 + (seed % 3);
-      ctx.fillStyle = `rgba(220,255,235,${0.14 + (seed % 38) / 100})`;
-      ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
-    }
-    const glow = ctx.createRadialGradient(820, 370, 20, 820, 370, 650);
-    glow.addColorStop(0, "rgba(77,242,161,.22)");
-    glow.addColorStop(1, "rgba(77,242,161,0)");
-    ctx.fillStyle = glow; ctx.fillRect(0, 0, 1080, 1100);
-    ctx.save();
-    ctx.strokeStyle = "rgba(77,242,161,.10)";
-    ctx.lineWidth = 2;
-    for (let row = 0; row < 9; row += 1) {
-      const y = 1460 + row * 58;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.bezierCurveTo(270, y - 30, 420, y + 34, 650, y);
-      ctx.bezierCurveTo(840, y - 26, 930, y + 24, 1080, y - 3);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.fillStyle = "#a7f3d0"; ctx.font = "600 36px system-ui, sans-serif";
-    ctx.fillText("FOCUSROOM", 100, 155);
-    ctx.fillStyle = "#ffffff"; ctx.font = "600 82px system-ui, sans-serif";
-    ctx.fillText("A little more", 100, 430); ctx.fillText("locked in.", 100, 530);
-    roundedRect(ctx, 76, 650, 928, 760, 42);
-    ctx.fillStyle = "rgba(255,255,255,.07)"; ctx.fill();
-    ctx.strokeStyle = "rgba(167,243,208,.22)"; ctx.lineWidth = 2; ctx.stroke();
-    const hours = Math.floor(facts.focusedMs / 3_600_000);
-    const minutes = Math.floor((facts.focusedMs % 3_600_000) / 60_000);
-    const focusText = hours ? `${hours}h ${minutes}m` : `${minutes}m`;
-    ctx.fillStyle = "#86efac"; ctx.font = "500 28px system-ui, sans-serif";
-    ctx.fillText("FOCUSED TIME", 132, 770);
-    ctx.fillStyle = "#ffffff"; ctx.font = "650 112px system-ui, sans-serif";
-    ctx.fillText(focusText, 132, 900);
-    ctx.fillStyle = "#cbd5e1"; ctx.font = "500 34px system-ui, sans-serif";
-    ctx.fillText("Focus score", 132, 1040);
-    ctx.fillStyle = "#ffffff"; ctx.font = "600 46px system-ui, sans-serif";
-    ctx.fillText(facts.focusScore === null ? "—" : `${facts.focusScore}%`, 790, 1042);
-    ctx.fillStyle = "#cbd5e1"; ctx.font = "500 34px system-ui, sans-serif";
-    ctx.fillText("Study streak", 132, 1160);
-    ctx.fillStyle = "#ffffff"; ctx.font = "600 46px system-ui, sans-serif";
-    ctx.fillText(`${facts.streakDays} ${facts.streakDays === 1 ? "day" : "days"}`, 790, 1162);
-    if (facts.subjectName) {
-      ctx.fillStyle = "#a7f3d0"; ctx.font = "500 30px system-ui, sans-serif";
-      ctx.fillText(facts.subjectName.slice(0, 40), 132, 1290);
-    }
-    ctx.fillStyle = "#cbd5e1"; ctx.font = "400 32px system-ui, sans-serif";
-    ctx.fillText("One session at a time.", 100, 1640);
-    ctx.fillStyle = "rgba(226,232,240,.55)"; ctx.font = "400 25px system-ui, sans-serif";
-    ctx.fillText("FOCUSROOM · MAKE SPACE TO FOCUS", 100, 1770);
-    canvas.toBlob((blob) => {
-      if (!blob) { setStatus("Your browser could not create the share card."); return; }
-      setImage(blob);
-      const url = URL.createObjectURL(blob);
-      setPreviewUrl(url);
-      setStatus("");
-    }, "image/png");
+    let cancelled = false;
+    const createCard = async () => {
+      const logo = new window.Image();
+      logo.src = "/focusroom-logo.png";
+      let logoLoaded = true;
+      try {
+        await logo.decode();
+      } catch {
+        logoLoaded = false;
+      }
+      if (cancelled) return;
+      const gradient = ctx.createLinearGradient(0, 0, 1080, 1920);
+      gradient.addColorStop(0, "#050a08");
+      gradient.addColorStop(0.58, "#0b1610");
+      gradient.addColorStop(1, "#0b1d14");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 1080, 1920);
+      let seed = Math.floor(session.startedAt) >>> 0;
+      for (let i = 0; i < 180; i += 1) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const x = (seed / 0xffffffff) * 1080;
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const y = (seed / 0xffffffff) * 1920;
+        const radius = 1 + (seed % 3);
+        ctx.fillStyle = `rgba(220,255,235,${0.14 + (seed % 38) / 100})`;
+        ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+      }
+      const glow = ctx.createRadialGradient(820, 370, 20, 820, 370, 650);
+      glow.addColorStop(0, "rgba(77,242,161,.22)");
+      glow.addColorStop(1, "rgba(77,242,161,0)");
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, 1080, 1100);
+      ctx.save();
+      ctx.strokeStyle = "rgba(77,242,161,.10)";
+      ctx.lineWidth = 2;
+      for (let row = 0; row < 9; row += 1) {
+        const y = 1460 + row * 58;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(270, y - 30, 420, y + 34, 650, y);
+        ctx.bezierCurveTo(840, y - 26, 930, y + 24, 1080, y - 3);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.fillStyle = "#a7f3d0"; ctx.font = "600 36px system-ui, sans-serif";
+      if (logoLoaded) ctx.drawImage(logo, 100, 96, 180, 105);
+      ctx.fillText("FOCUSROOM", logoLoaded ? 310 : 100, 155);
+      ctx.fillStyle = "#ffffff"; ctx.font = "600 82px system-ui, sans-serif";
+      ctx.fillText("A little more", 100, 430); ctx.fillText("locked in.", 100, 530);
+      roundedRect(ctx, 76, 650, 928, 760, 42);
+      ctx.fillStyle = "rgba(255,255,255,.07)"; ctx.fill();
+      ctx.strokeStyle = "rgba(167,243,208,.22)"; ctx.lineWidth = 2; ctx.stroke();
+      const hours = Math.floor(facts.focusedMs / 3_600_000);
+      const minutes = Math.floor((facts.focusedMs % 3_600_000) / 60_000);
+      const focusText = hours ? `${hours}h ${minutes}m` : `${minutes}m`;
+      ctx.fillStyle = "#86efac"; ctx.font = "500 28px system-ui, sans-serif";
+      ctx.fillText("FOCUSED TIME", 132, 770);
+      ctx.fillStyle = "#ffffff"; ctx.font = "650 112px system-ui, sans-serif";
+      ctx.fillText(focusText, 132, 900);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "500 34px system-ui, sans-serif";
+      ctx.fillText("Focus score", 132, 1040);
+      ctx.fillStyle = "#ffffff"; ctx.font = "600 46px system-ui, sans-serif";
+      ctx.fillText(facts.focusScore === null ? "—" : `${facts.focusScore}%`, 790, 1042);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "500 34px system-ui, sans-serif";
+      ctx.fillText("Study streak", 132, 1160);
+      ctx.fillStyle = "#ffffff"; ctx.font = "600 46px system-ui, sans-serif";
+      ctx.fillText(`${facts.streakDays} ${facts.streakDays === 1 ? "day" : "days"}`, 790, 1162);
+      if (facts.subjectName) {
+        ctx.fillStyle = "#a7f3d0"; ctx.font = "500 30px system-ui, sans-serif";
+        ctx.fillText(facts.subjectName.slice(0, 40), 132, 1290);
+      }
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "400 32px system-ui, sans-serif";
+      ctx.fillText("One session at a time.", 100, 1640);
+      ctx.fillStyle = "rgba(226,232,240,.55)"; ctx.font = "400 25px system-ui, sans-serif";
+      ctx.fillText("FOCUSROOM · MAKE SPACE TO FOCUS", 100, 1770);
+      canvas.toBlob((blob) => {
+        if (cancelled) return;
+        if (!blob) { setStatus("Your browser could not create the share card."); return; }
+        setImage(blob);
+        const url = URL.createObjectURL(blob);
+        setPreviewUrl(url);
+        setStatus("");
+      }, "image/png");
+    };
+    void createCard();
+    return () => { cancelled = true; };
   }, [session.startedAt, facts.focusedMs, facts.focusScore, facts.streakDays, facts.subjectName]);
 
   useEffect(() => {

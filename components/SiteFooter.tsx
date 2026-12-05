@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { creatorInfo } from "@/lib/creator";
+import { BrandLogo } from "@/components/BrandLogo";
 import { InstallAppButton } from "@/components/InstallAppButton";
 
 export function SiteFooter() {
@@ -14,7 +15,8 @@ export function SiteFooter() {
             About me
           </Link>
         </p>
-        <p>
+        <p className="flex items-center gap-1.5">
+          <BrandLogo className="h-auto w-7 shrink-0" />
           © {creatorInfo.copyrightYear} FocusRoom.
         </p>
         <InstallAppButton />

@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
+import { BrandLogo } from "@/components/BrandLogo";
 import { useAuth } from "@/components/AuthProvider";
 import { DailyGoalRing } from "@/components/DailyGoalRing";
 import { BreakFlashcards } from "@/components/BreakFlashcards";
@@ -1216,10 +1217,7 @@ export function FocusRoom() {
         {!zenMode && (
           <header className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="flex items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className="h-2.5 w-2.5 rounded-full bg-indigo-300 shadow-[0_0_12px_rgba(165,180,252,0.8)]"
-              />
+              <BrandLogo className="h-auto w-10 shrink-0" />
               <h1 className="text-lg font-semibold tracking-tight text-white">
                 FocusRoom
               </h1>

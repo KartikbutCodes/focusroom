@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandLogo } from "@/components/BrandLogo";
 import { PortfolioReveal } from "@/components/PortfolioReveal";
 import { PortfolioSocialLink } from "@/components/PortfolioSocialLink";
 import { creatorInfo } from "@/lib/creator";
@@ -11,12 +12,7 @@ export function AboutPortfolio() {
           href="/"
           className="group flex items-center gap-2.5 rounded-full text-sm font-semibold tracking-wide focus-visible:outline-2 focus-visible:outline-offset-4"
         >
-          <span
-            aria-hidden="true"
-            className="portfolio-brand-mark grid h-8 w-8 place-items-center rounded-xl text-sm font-bold"
-          >
-            F
-          </span>
+          <BrandLogo className="h-auto w-10 shrink-0 transition-transform duration-300 group-hover:scale-105" />
           <span>FocusRoom</span>
         </Link>
         <Link
@@ -83,9 +79,7 @@ export function AboutPortfolio() {
               <div className="portfolio-visual-ring portfolio-visual-ring-inner absolute inset-[18%] rounded-full border" />
               <div className="portfolio-visual-center relative grid h-[52%] w-[52%] place-items-center rounded-full border text-center shadow-2xl">
                 <div>
-                  <span className="portfolio-center-mark mx-auto grid h-14 w-14 place-items-center rounded-2xl text-2xl font-semibold">
-                    F
-                  </span>
+                  <BrandLogo className="mx-auto h-auto w-20" />
                   <p className="mt-4 text-xs font-semibold uppercase tracking-[0.2em]">
                     FocusRoom
                   </p>

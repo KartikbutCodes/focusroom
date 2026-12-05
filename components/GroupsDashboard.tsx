@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
+import { BrandLogo } from "@/components/BrandLogo";
 import { SkyBackground } from "@/components/SkyBackground";
 import { useStudyTheme } from "@/hooks/useStudyTheme";
 import { useAuth } from "@/components/AuthProvider";
@@ -276,7 +277,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
       <main className="app-page-main relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
         <header className="mx-auto flex max-w-5xl items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-indigo-300 shadow-[0_0_12px_rgba(165,180,252,0.8)]" />
+            <BrandLogo className="h-auto w-10 shrink-0" />
             <h1 className="text-lg font-semibold text-white">Focusroom</h1>
           </Link>
           <nav className="flex items-center gap-2">
