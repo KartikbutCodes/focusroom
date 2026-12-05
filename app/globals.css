@@ -874,6 +874,41 @@ body > div textarea {
   box-shadow: 0 0 14px rgba(77, 242, 161, 0.65);
 }
 
+/* Portaled dialogs and menus sit outside .app-page-main, so give them the same
+   evergreen surfaces and mint accent used by the main study room. */
+.app-theme-surface {
+  background-color: rgba(5, 12, 8, 0.96) !important;
+  border-color: var(--surface-border) !important;
+}
+
+.app-theme-surface [class*="border-indigo-"] {
+  border-color: rgba(110, 231, 183, 0.2) !important;
+}
+
+.app-theme-surface [class*="bg-indigo-"] {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+.app-theme-surface [class*="bg-indigo-"]:hover {
+  background-color: rgba(16, 185, 129, 0.22) !important;
+}
+
+.app-theme-surface [class*="text-indigo-"] {
+  color: #b9f7d1 !important;
+}
+
+.app-theme-surface [class*="ring-indigo-"] {
+  --tw-ring-color: rgba(77, 242, 161, 0.42) !important;
+}
+
+.app-theme-surface [class*="outline-indigo-"] {
+  outline-color: #4df2a1 !important;
+}
+
+.app-theme-surface [class*="accent-indigo-"] {
+  accent-color: #4df2a1 !important;
+}
+
 .app-page-main header :where(span[class~="h-2.5"]) {
   background-color: #4df2a1;
   box-shadow: 0 0 16px rgba(77, 242, 161, 0.72);

@@ -32,9 +32,9 @@ export function SessionShareDialog({ session, streakDays, subjectName, onClose }
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const gradient = ctx.createLinearGradient(0, 0, 1080, 1920);
-    gradient.addColorStop(0, "#080d1b");
-    gradient.addColorStop(0.58, "#11162d");
-    gradient.addColorStop(1, "#171b38");
+    gradient.addColorStop(0, "#050a08");
+    gradient.addColorStop(0.58, "#0b1610");
+    gradient.addColorStop(1, "#0b1d14");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 1080, 1920);
     let seed = Math.floor(session.startedAt) >>> 0;
@@ -44,24 +44,36 @@ export function SessionShareDialog({ session, streakDays, subjectName, onClose }
       seed = (seed * 1664525 + 1013904223) >>> 0;
       const y = (seed / 0xffffffff) * 1920;
       const radius = 1 + (seed % 3);
-      ctx.fillStyle = `rgba(218,224,255,${0.2 + (seed % 55) / 100})`;
+      ctx.fillStyle = `rgba(220,255,235,${0.14 + (seed % 38) / 100})`;
       ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
     }
     const glow = ctx.createRadialGradient(820, 370, 20, 820, 370, 650);
-    glow.addColorStop(0, "rgba(129,140,248,.25)");
-    glow.addColorStop(1, "rgba(129,140,248,0)");
+    glow.addColorStop(0, "rgba(77,242,161,.22)");
+    glow.addColorStop(1, "rgba(77,242,161,0)");
     ctx.fillStyle = glow; ctx.fillRect(0, 0, 1080, 1100);
-    ctx.fillStyle = "#c7d2fe"; ctx.font = "600 36px system-ui, sans-serif";
+    ctx.save();
+    ctx.strokeStyle = "rgba(77,242,161,.10)";
+    ctx.lineWidth = 2;
+    for (let row = 0; row < 9; row += 1) {
+      const y = 1460 + row * 58;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(270, y - 30, 420, y + 34, 650, y);
+      ctx.bezierCurveTo(840, y - 26, 930, y + 24, 1080, y - 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = "#a7f3d0"; ctx.font = "600 36px system-ui, sans-serif";
     ctx.fillText("FOCUSROOM", 100, 155);
     ctx.fillStyle = "#ffffff"; ctx.font = "600 82px system-ui, sans-serif";
     ctx.fillText("A little more", 100, 430); ctx.fillText("locked in.", 100, 530);
     roundedRect(ctx, 76, 650, 928, 760, 42);
     ctx.fillStyle = "rgba(255,255,255,.07)"; ctx.fill();
-    ctx.strokeStyle = "rgba(199,210,254,.22)"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = "rgba(167,243,208,.22)"; ctx.lineWidth = 2; ctx.stroke();
     const hours = Math.floor(facts.focusedMs / 3_600_000);
     const minutes = Math.floor((facts.focusedMs % 3_600_000) / 60_000);
     const focusText = hours ? `${hours}h ${minutes}m` : `${minutes}m`;
-    ctx.fillStyle = "#a5b4fc"; ctx.font = "500 28px system-ui, sans-serif";
+    ctx.fillStyle = "#86efac"; ctx.font = "500 28px system-ui, sans-serif";
     ctx.fillText("FOCUSED TIME", 132, 770);
     ctx.fillStyle = "#ffffff"; ctx.font = "650 112px system-ui, sans-serif";
     ctx.fillText(focusText, 132, 900);
@@ -74,7 +86,7 @@ export function SessionShareDialog({ session, streakDays, subjectName, onClose }
     ctx.fillStyle = "#ffffff"; ctx.font = "600 46px system-ui, sans-serif";
     ctx.fillText(`${facts.streakDays} ${facts.streakDays === 1 ? "day" : "days"}`, 790, 1162);
     if (facts.subjectName) {
-      ctx.fillStyle = "#a5b4fc"; ctx.font = "500 30px system-ui, sans-serif";
+      ctx.fillStyle = "#a7f3d0"; ctx.font = "500 30px system-ui, sans-serif";
       ctx.fillText(facts.subjectName.slice(0, 40), 132, 1290);
     }
     ctx.fillStyle = "#cbd5e1"; ctx.font = "400 32px system-ui, sans-serif";
@@ -141,7 +153,7 @@ export function SessionShareDialog({ session, streakDays, subjectName, onClose }
 
   return (
     <div className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="share-card-title" className="my-4 w-full max-w-md rounded-2xl border border-white/15 bg-slate-950 p-5 text-white shadow-2xl">
+      <section role="dialog" aria-modal="true" aria-labelledby="share-card-title" className="app-theme-surface my-4 w-full max-w-md rounded-2xl border border-white/15 bg-slate-950 p-5 text-white shadow-2xl">
         <div className="flex items-center justify-between gap-3">
           <div><h2 id="share-card-title" className="text-base font-semibold">Share this session</h2><p className="mt-1 text-xs text-slate-400">A quiet little record of showing up.</p></div>
           <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-xs text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-300">Close</button>
@@ -149,7 +161,7 @@ export function SessionShareDialog({ session, streakDays, subjectName, onClose }
         {previewUrl ? <Image src={previewUrl} alt="Preview of your Focusroom session share card" width={270} height={480} unoptimized className="mx-auto mt-4 max-h-[52dvh] w-auto rounded-xl border border-white/10 object-contain" /> : <div className="mt-4 h-56 rounded-xl bg-white/5" aria-label="Creating share card" />}
         {subjectName && <label className="mt-4 flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={includeSubject} onChange={(event) => setIncludeSubject(event.currentTarget.checked)} />Include subject name</label>}
         <div className="mt-4 grid grid-cols-3 gap-2">
-          <button type="button" disabled={!image} onClick={() => void download()} className="rounded-xl bg-white px-3 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50">Download</button>
+          <button type="button" disabled={!image} onClick={() => void download()} className="app-primary-button rounded-xl px-3 py-2.5 text-xs font-semibold disabled:opacity-50">Download</button>
           <button type="button" disabled={!image} onClick={() => void share()} className="rounded-xl border border-indigo-200/20 bg-indigo-300/15 px-3 py-2.5 text-xs font-medium text-indigo-100 disabled:opacity-50">Share</button>
           <button type="button" disabled={!image} onClick={() => void copy()} className="rounded-xl border border-white/15 px-3 py-2.5 text-xs font-medium text-slate-200 disabled:opacity-50">Copy</button>
         </div>

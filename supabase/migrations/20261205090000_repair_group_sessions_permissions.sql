@@ -5,7 +5,7 @@ begin;
 grant usage on schema public to authenticated;
 
 alter table public.group_sessions enable row level security;
-revoke all on table public.group_sessions from public, anon;
+revoke all on table public.group_sessions from public, anon, authenticated;
 grant select, insert on table public.group_sessions to authenticated;
 
 drop policy if exists "Group members can read sessions"

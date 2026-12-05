@@ -39,7 +39,7 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="shortcuts-title"
-        className="w-full max-w-sm rounded-2xl border border-white/15 bg-slate-950 p-5 text-slate-100 shadow-2xl"
+        className="app-theme-surface w-full max-w-sm rounded-2xl border border-white/15 bg-slate-950 p-5 text-slate-100 shadow-2xl"
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();

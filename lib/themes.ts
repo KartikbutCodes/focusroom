@@ -5,7 +5,7 @@ export const STUDY_THEMES: {
   name: string;
   requiredStreak: number;
 }[] = [
-  { id: "night-sky", name: "Night Sky", requiredStreak: 0 },
+  { id: "night-sky", name: "Midnight Mesh", requiredStreak: 0 },
   { id: "rainy-window", name: "Rainy Window", requiredStreak: 3 },
   { id: "pixel-room", name: "Pixel Room", requiredStreak: 7 },
 ];

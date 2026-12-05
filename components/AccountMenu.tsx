@@ -132,7 +132,7 @@ export function AccountMenu() {
         right: position.right,
         maxHeight: `calc(100dvh - ${position.top + 16}px)`,
       }}
-      className="z-[100] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-white/15 bg-slate-950/95 p-5 text-left shadow-2xl backdrop-blur-xl"
+      className="app-theme-surface z-[100] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-white/15 bg-slate-950/95 p-5 text-left shadow-2xl backdrop-blur-xl"
     >
       <div className="mb-4 flex justify-between">
         <h2 className="text-sm font-semibold">{user ? "Your account" : "Account"}</h2>

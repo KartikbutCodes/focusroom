@@ -14,7 +14,7 @@ export function PwaIconArt({ size }: PwaIconArtProps) {
         justifyContent: "center",
         position: "relative",
         overflow: "hidden",
-        background: "linear-gradient(145deg, #080d1b 0%, #111a36 58%, #1b1c3c 100%)",
+        background: "linear-gradient(145deg, #050a08 0%, #0b1610 58%, #0b1d14 100%)",
       }}
     >
       <div
@@ -25,7 +25,7 @@ export function PwaIconArt({ size }: PwaIconArtProps) {
           left: "12%",
           top: "12%",
           borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(129,140,248,.28), rgba(129,140,248,0) 70%)",
+          background: "radial-gradient(circle, rgba(77,242,161,.24), rgba(77,242,161,0) 70%)",
         }}
       />
       <div
@@ -36,10 +36,10 @@ export function PwaIconArt({ size }: PwaIconArtProps) {
           alignItems: "center",
           justifyContent: "center",
           borderRadius: Math.round(size * 0.16),
-          border: `${Math.max(3, Math.round(size * 0.012))}px solid rgba(199,210,254,.48)`,
-          background: "linear-gradient(160deg, rgba(165,180,252,.22), rgba(99,102,241,.10))",
+          border: `${Math.max(3, Math.round(size * 0.012))}px solid rgba(167,243,208,.48)`,
+          background: "linear-gradient(160deg, rgba(77,242,161,.20), rgba(16,185,129,.10))",
           boxShadow: "0 18px 60px rgba(5,8,24,.55)",
-          color: "#eef2ff",
+          color: "#ecfdf5",
           fontSize: Math.round(size * 0.30),
           fontWeight: 700,
           letterSpacing: "-0.08em",
@@ -55,8 +55,8 @@ export function PwaIconArt({ size }: PwaIconArtProps) {
           right: "28%",
           bottom: "28%",
           borderRadius: "50%",
-          background: "#a5b4fc",
-          boxShadow: "0 0 26px rgba(165,180,252,.85)",
+          background: "#4df2a1",
+          boxShadow: "0 0 26px rgba(77,242,161,.82)",
         }}
       />
     </div>
