@@ -3,6 +3,7 @@
 import { formatClock, getPhaseDurationMs } from "@/lib/timer";
 import { formatFocusDuration } from "@/lib/stats";
 import { getBreakMicroPrompt } from "@/lib/break-prompts";
+import { NotificationSettings } from "@/components/NotificationSettings";
 import type {
   FocusTone,
   PersistedTimerState,
@@ -350,6 +351,7 @@ export function FocusTimer({
       >
         Switch to {isFocus ? "Break" : "Focus"}
       </button>
+      <NotificationSettings />
     </section>
   );
 }

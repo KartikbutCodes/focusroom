@@ -104,3 +104,61 @@ export interface SubjectNote {
   content: string;
   updatedAt: number;
 }
+
+// PLANNER — local, deterministic study-plan types.
+export interface PlannerExam {
+  id: string;
+  name: string;
+  subjectId: string;
+  /** Local calendar date in YYYY-MM-DD format. */
+  date: string;
+}
+
+export interface PlannerTopic {
+  name: string;
+  /** Difficulty weight from 1 (lighter) to 5 (harder). */
+  weight: number;
+  /** Desired number of initial learning blocks before spaced revision. */
+  estimatedBlocks: number;
+}
+
+export type PlannerWeekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export interface PlannerInput {
+  exams: PlannerExam[];
+  topicsByExam: Record<string, PlannerTopic[]>;
+  /** Hours available on each local weekday (0 = Sunday). */
+  availableHoursByWeekday: Partial<Record<PlannerWeekday, number>>;
+  blockMinutes?: number;
+  startDate: string;
+  bufferDaysBeforeExam?: number;
+  weakSubjectIds: string[];
+}
+
+export interface PlannerBlock {
+  id: string;
+  date: string;
+  examId: string;
+  subjectId: string;
+  topic: string;
+  kind: "learn" | "revise";
+  done: boolean;
+  /** Set by timer integration to prevent counting a session more than once. */
+  completedBySessionId?: string;
+}
+
+export interface PlannerWarning {
+  examId: string;
+  subjectId: string;
+  topic: string;
+  kind: "learn" | "revise";
+  count: number;
+  reason: "invalid-input" | "capacity" | "no-study-days" | "buffer-capacity";
+  message: string;
+}
+
+export interface StudyPlan {
+  input: PlannerInput;
+  blocks: PlannerBlock[];
+  warnings: PlannerWarning[];
+}

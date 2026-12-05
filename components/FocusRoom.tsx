@@ -128,6 +128,7 @@ import type {
   FocusTone,
   PersistedTimerState,
   StudySession,
+  TimerPhase,
   TimerPresetId,
 } from "@/lib/types";
 
@@ -143,6 +144,33 @@ type AtmosphereEvent = {
   kind: "distraction" | "completion" | "milestone";
   at: number;
 };
+
+function showHiddenPhaseNotification(nextPhase: TimerPhase) {
+  if (
+    document.visibilityState !== "hidden" ||
+    typeof Notification === "undefined" ||
+    Notification.permission !== "granted"
+  ) return;
+
+  const title = nextPhase === "break" ? "Focus session complete" : "Break is over";
+  const options: NotificationOptions = {
+    body: nextPhase === "break" ? "You made it through a focus session. Take a breather." : "Your break has ended. Your focus timer is ready.",
+    icon: "/icons/192",
+    tag: "focusroom-timer-phase",
+  };
+  const fallback = () => {
+    try { new Notification(title, options); } catch { /* Notifications are optional across browsers. */ }
+  };
+
+  if ("serviceWorker" in navigator) {
+    void navigator.serviceWorker.getRegistration("/").then((registration) => {
+      if (registration) return registration.showNotification(title, options);
+      fallback();
+    }).catch(fallback);
+  } else {
+    fallback();
+  }
+}
 
 interface ShortcutActions {
   timerStatus: PersistedTimerState["status"];
@@ -623,6 +651,9 @@ export function FocusRoom() {
       }
       if (switchedPhases > 0) {
         saveTimerState(state);
+        if (document.visibilityState === "hidden") {
+          showHiddenPhaseNotification(state.phase);
+        }
         if (state.awayStartedAt !== null) wasAwayRef.current = true;
         if (
           notifyChime &&

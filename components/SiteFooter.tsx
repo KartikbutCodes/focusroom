@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { creatorInfo } from "@/lib/creator";
+import { InstallAppButton } from "@/components/InstallAppButton";
 
 export function SiteFooter() {
   return (
@@ -16,6 +17,7 @@ export function SiteFooter() {
         <p>
           © {creatorInfo.copyrightYear} FocusRoom.
         </p>
+        <InstallAppButton />
       </div>
     </footer>
   );
