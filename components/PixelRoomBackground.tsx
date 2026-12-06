@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ThemeMesh } from "@/components/ThemeMesh";
 import { isNightInLocalTime } from "@/lib/themes";
 
 export function PixelRoomBackground() {
@@ -21,6 +22,7 @@ export function PixelRoomBackground() {
       className="pixel-room-atmosphere"
       data-night={night}
     >
+      <ThemeMesh className="theme-atmosphere-mesh pixel-room-mesh" />
       <div className="pixel-room-window">
         <div className="pixel-room-sky">
           <span className="pixel-room-sun-moon" />

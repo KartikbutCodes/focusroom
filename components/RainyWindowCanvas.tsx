@@ -54,7 +54,7 @@ export function RainyWindowCanvas() {
         drawingContext.beginPath();
         drawingContext.moveTo(drop.x, drop.y);
         drawingContext.lineTo(drop.x - 3, drop.y + drop.length);
-        drawingContext.strokeStyle = `rgba(191, 224, 234, ${drop.opacity})`;
+        drawingContext.strokeStyle = `rgba(167, 243, 208, ${drop.opacity})`;
         drawingContext.lineWidth = 1;
         drawingContext.stroke();
       }
@@ -86,7 +86,7 @@ export function RainyWindowCanvas() {
           drawingContext.beginPath();
           drawingContext.moveTo(drop.x, drop.y);
           drawingContext.lineTo(drop.x - 3, drop.y + drop.length);
-          drawingContext.strokeStyle = `rgba(191, 224, 234, ${drop.opacity})`;
+          drawingContext.strokeStyle = `rgba(167, 243, 208, ${drop.opacity})`;
           drawingContext.lineWidth = 1;
           drawingContext.stroke();
         }
