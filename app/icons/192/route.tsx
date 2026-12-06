@@ -2,8 +2,6 @@ import { ImageResponse } from "next/og";
 import { PwaIconArt } from "@/components/PwaIconArt";
 import { getBrandLogoDataUrl } from "@/lib/brand";
 
-export const runtime = "edge";
-
 export async function GET(request: Request) {
   const logoSrc = await getBrandLogoDataUrl(request);
   return new ImageResponse(<PwaIconArt size={192} logoSrc={logoSrc} />, {
