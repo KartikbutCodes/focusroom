@@ -23,7 +23,7 @@ export interface ProgressBadge {
 const HOUR_MS = 60 * 60 * 1_000;
 
 const BADGE_DEFINITIONS: Omit<ProgressBadge, "current" | "earned">[] = [
-  { id: "first-session", title: "First Session", description: "Complete your first focus session.", target: 1 },
+  { id: "first-session", title: "Showing Up", description: "Complete a focus session to earn this badge.", target: 1 },
   { id: "streak-3", title: "3-Day Streak", description: "Complete a session on 3 consecutive local days.", target: 3 },
   { id: "streak-7", title: "7-Day Streak", description: "Complete a session on 7 consecutive local days.", target: 7 },
   { id: "streak-30", title: "30-Day Streak", description: "Complete a session on 30 consecutive local days.", target: 30 },
