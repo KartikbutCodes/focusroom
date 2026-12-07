@@ -121,7 +121,7 @@ function authErrorMessage(error: unknown): string {
   ) {
     return "Can't reach Supabase right now. Check your connection and try again. Solo mode is still available.";
   }
-  return message || "The account request failed. Please try again.";
+  return "The account request failed. Please try again.";
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {

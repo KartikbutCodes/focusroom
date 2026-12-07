@@ -74,10 +74,10 @@ export function SubjectSelector({
   return (
     <section
       aria-label="Study subject"
-      className="w-full max-w-md rounded-2xl border border-white/12 bg-slate-950/45 px-4 py-3.5 backdrop-blur-xl"
+      className="w-full max-w-md px-1 py-1"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium tracking-wider text-slate-300 uppercase">
+        <span className="text-[10px] font-semibold tracking-[0.18em] text-slate-400 uppercase">
           {isLocked ? "Session subject" : "Subject"}
         </span>
         <div className="flex items-center gap-2">
@@ -100,7 +100,7 @@ export function SubjectSelector({
               setIsAdding((prev) => !prev);
               setIsManaging(false);
             }}
-            className="rounded-lg border border-white/15 bg-white/8 px-2.5 py-1 text-xs font-medium text-slate-100 transition-colors hover:bg-white/15"
+            className="min-h-9 rounded-full px-3 py-1 text-xs font-medium text-emerald-100 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
           >
             {isAdding ? "Close" : "+ New"}
           </button>
@@ -109,7 +109,7 @@ export function SubjectSelector({
 
       {/* Subject pills */}
       {!isManaging && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-1">
           {subjects.length === 0 && !isAdding && (
             <p className="text-xs text-slate-300/80">
               Create a subject to tag and track your focus sessions.
@@ -125,10 +125,10 @@ export function SubjectSelector({
                 disabled={isLocked}
                 aria-pressed={active}
                 onClick={() => onSelectSubject(subject.id)}
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all disabled:cursor-not-allowed ${
+                className={`inline-flex min-h-9 items-center gap-2 rounded-full border border-transparent px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none disabled:cursor-not-allowed ${
                   active
-                    ? "border-white/30 bg-white/18 text-white shadow-sm"
-                    : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-45"
+                    ? "bg-white/[0.08] text-white"
+                    : "bg-transparent text-slate-400 hover:bg-white/[0.04] hover:text-slate-100 disabled:opacity-45"
                 }`}
               >
                 <span

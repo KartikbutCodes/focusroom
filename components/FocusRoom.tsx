@@ -26,6 +26,7 @@ import { PresetSelector } from "@/components/PresetSelector";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { SkyBackground } from "@/components/SkyBackground";
 import { SubjectSelector } from "@/components/SubjectSelector";
+import { PlannerHomeCard } from "@/components/planner/PlannerHomeCard";
 import { computeExamCountdown, computeSkyPalette } from "@/lib/sky";
 import {
   playBreakStartSound,
@@ -1211,59 +1212,37 @@ export function FocusRoom() {
         className={
           zenMode
             ? "app-page-main relative flex min-h-screen items-center justify-center px-4 py-8"
-            : "app-page-main relative flex min-h-screen flex-col px-4 py-3 sm:px-6 sm:py-4"
+            : "app-page-main home-focus-experience relative mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-4 sm:px-6 sm:py-6"
         }
       >
         {!zenMode && (
-          <header className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <div className="flex items-center gap-2.5">
-              <BrandLogo className="h-auto w-10 shrink-0" />
-              <h1 className="text-lg font-semibold tracking-tight text-white">
-                FocusRoom
-              </h1>
-            </div>
+          <header className="flex w-full flex-wrap items-center gap-x-7 gap-y-3 border-b border-emerald-100/10 pb-4">
+            <Link href="#focus-room" className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300" aria-label="Focusroom home">
+              <BrandLogo className="h-auto w-9 shrink-0" />
+              <span className="text-base font-semibold tracking-tight text-white">FocusRoom<span className="text-emerald-300">.</span></span>
+            </Link>
 
-            <nav
-              aria-label="Primary navigation"
-              className="ml-auto flex flex-wrap items-center justify-end gap-2"
-            >
-              <button
-                type="button"
-                onClick={() => setNotesOpen((open) => !open)}
-                className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
-                aria-label={notesOpen ? "Close notes panel" : "Open notes panel"}
-                aria-pressed={notesOpen}
-              >
-                Notes
-              </button>
-              <button
-                type="button"
-                onClick={handleEnterZen}
-                className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
-              >
-                Zen
-              </button>
-              <button
-                type="button"
-                onClick={() => setShortcutsOpen(true)}
-                className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
-              >
-                Shortcuts
-              </button>
-              <Link
-                href="/stats"
-                className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
-              >
-                Stats
-              </Link>
-              <Link
-                href="/groups"
-                className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
-              >
-                Groups
-              </Link>
-              <AccountMenu />
+            <nav aria-label="Primary navigation" className="home-primary-nav order-3 flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 py-1 lg:order-none lg:w-auto lg:flex-1 lg:flex-nowrap lg:gap-x-7 lg:py-0">
+              <a href="#focus-room" aria-current="location" className="relative shrink-0 py-2 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-emerald-50 after:absolute after:inset-x-0 after:-bottom-[17px] after:h-px after:bg-emerald-300 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300">FOCUS</a>
+              <Link href="/planner" className="shrink-0 py-2 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">PLANNER</Link>
+              <Link href="/stats" className="shrink-0 py-2 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">STATS</Link>
+              <Link href="/groups" className="shrink-0 py-2 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">GROUPS</Link>
             </nav>
+
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2 sm:gap-x-4">
+              <button type="button" onClick={() => setNotesOpen((open) => !open)} className={`py-2 font-sans text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none ${notesOpen ? "text-emerald-100" : "text-slate-400"}`} aria-label={notesOpen ? "Close notes panel" : "Open notes panel"} aria-pressed={notesOpen}>NOTES</button>
+              <button type="button" onClick={handleEnterZen} className="py-2 font-sans text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">ZEN</button>
+              <button type="button" onClick={() => setShortcutsOpen(true)} className="py-2 font-sans text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">SHORTCUTS</button>
+              <AccountMenu />
+              <button
+                type="button"
+                onClick={handleStart}
+                disabled={!hydrated || timer.status === "running" || (timer.phase === "focus" && timer.status === "idle" && !selectedSubjectId)}
+                className="inline-flex min-h-10 items-center justify-center rounded-full bg-emerald-300 px-5 py-2 font-sans text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-950 shadow-[0_0_20px_rgba(110,231,183,0.12)] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-emerald-200 hover:shadow-[0_0_24px_rgba(110,231,183,0.2)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 motion-reduce:transform-none motion-reduce:transition-none"
+              >
+                {timer.status === "running" ? "IN SESSION" : timer.status === "paused" ? (timer.phase === "focus" ? "RESUME FOCUS" : "RESUME BREAK") : timer.phase === "break" ? "START BREAK" : "START FOCUS"}
+              </button>
+            </div>
           </header>
         )}
 
@@ -1271,12 +1250,40 @@ export function FocusRoom() {
           className={
             zenMode
               ? "flex w-full flex-1 items-center justify-center"
-              : "mt-4 flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6 xl:grid-cols-[1fr_440px]"
+              : "mt-6 flex flex-1 flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)] lg:items-start lg:gap-12 xl:mt-10 xl:gap-16"
           }
         >
-          <div className="flex flex-col items-center gap-3">
+          <div id="focus-room" className="home-focus-stage flex flex-col items-center gap-4">
+            <div className="home-focus-index" aria-hidden="true">
+              <span>01</span><span>Focus session</span><i />
+            </div>
+            <FocusTimer
+              timer={timer}
+              remainingMs={remainingMs}
+              now={effectiveNow}
+              selectedSubject={hydrated ? activeSessionSubject : null}
+              intentionDraft={intentionDraft}
+              readingMode={timer.readingMode === true}
+              keepScreenAwake={keepScreenAwake}
+              tone={tone}
+              soundSettings={soundSettings}
+              canStartFocus={hydrated && selectedSubjectId !== null}
+              onToneChange={saveTone}
+              onIntentionChange={setIntentionDraft}
+              onReadingModeChange={handleReadingModeChange}
+              onKeepScreenAwakeChange={handleWakeLockSettingChange}
+              onSoundSettingsChange={saveSoundSettings}
+              onStart={handleStart}
+              onPause={handlePause}
+              onReset={handleReset}
+              onSwitchPhase={handleSwitchPhase}
+            />
+
             {!zenMode && (
-              <>
+              <div className="home-session-setup mt-1 flex w-full max-w-md flex-col gap-4 border-t border-white/10 pt-4">
+                <div className="home-focus-index" aria-hidden="true">
+                  <span>02</span><span>Session setup</span><i />
+                </div>
                 <PresetSelector
                   presetId={timer.presetId}
                   customDurations={timer.customDurations}
@@ -1301,30 +1308,8 @@ export function FocusRoom() {
                   onUpdateSubject={(id, patch) => updateSubject(id, patch)}
                   onDeleteSubject={(id) => deleteSubject(id)}
                 />
-              </>
+              </div>
             )}
-
-            <FocusTimer
-              timer={timer}
-              remainingMs={remainingMs}
-              now={effectiveNow}
-              selectedSubject={hydrated ? activeSessionSubject : null}
-              intentionDraft={intentionDraft}
-              readingMode={timer.readingMode === true}
-              keepScreenAwake={keepScreenAwake}
-              tone={tone}
-              soundSettings={soundSettings}
-              canStartFocus={hydrated && selectedSubjectId !== null}
-              onToneChange={saveTone}
-              onIntentionChange={setIntentionDraft}
-              onReadingModeChange={handleReadingModeChange}
-              onKeepScreenAwakeChange={handleWakeLockSettingChange}
-              onSoundSettingsChange={saveSoundSettings}
-              onStart={handleStart}
-              onPause={handlePause}
-              onReset={handleReset}
-              onSwitchPhase={handleSwitchPhase}
-            />
 
             {hydrated && timer.phase === "break" && timer.status !== "idle" && (
               <BreakFlashcards subjectId={selectedSubjectId} subjectName={selectedSubject?.name ?? "Current subject"} breakStartedAt={timer.startedAt} />
@@ -1335,6 +1320,7 @@ export function FocusRoom() {
                 progress={dailyGoalProgress}
                 goalMinutes={dailyGoalMinutes}
                 onGoalChange={handleDailyGoalChange}
+                variant="inline"
               />
             )}
 
@@ -1420,13 +1406,21 @@ export function FocusRoom() {
           </div>
 
           {!zenMode && (
-            <div className="contents lg:flex lg:flex-col lg:gap-4">
-              <ExamCountdown
-                goal={hydrated ? examGoal : null}
-                countdown={countdown}
-                onSaveGoal={handleSaveGoal}
-                onClearGoal={handleClearGoal}
-              />
+            <div className="home-support-list contents lg:flex lg:flex-col lg:gap-7">
+              <div className="home-focus-index home-support-index" aria-hidden="true">
+                <span>03</span><span>Study tools</span><i />
+              </div>
+              <div className="home-indexed-tool" data-index="01">
+                <PlannerHomeCard />
+              </div>
+              <div className="home-indexed-tool" data-index="02">
+                <ExamCountdown
+                  goal={hydrated ? examGoal : null}
+                  countdown={countdown}
+                  onSaveGoal={handleSaveGoal}
+                  onClearGoal={handleClearGoal}
+                />
+              </div>
               <NotesPanel
                 subjectId={hydrated ? selectedSubjectId : null}
                 subjectName={selectedSubject?.name ?? "No subject"}

@@ -50,7 +50,7 @@ export function ExamCountdown({
   return (
     <section
       aria-label="Exam countdown"
-      className="w-full max-w-md rounded-2xl border border-white/12 bg-slate-950/45 px-5 py-4 backdrop-blur-xl"
+      className="w-full max-w-md border-l border-emerald-200/25 py-2 pl-4"
     >
       {!isEditing ? (
         <div className="flex items-center justify-between gap-4">
@@ -102,7 +102,7 @@ export function ExamCountdown({
           <button
             type="button"
             onClick={openEditor}
-            className="shrink-0 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-100 transition-colors hover:bg-white/15"
+            className="min-h-10 shrink-0 px-2 text-xs font-medium text-emerald-100 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
           >
             {countdown.hasGoal ? "Edit" : "Set exam"}
           </button>

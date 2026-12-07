@@ -53,7 +53,7 @@ export function PresetSelector({
       <div
         role="group"
         aria-label="Timer presets"
-        className="app-preset-selector inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-white/5 p-1.5 backdrop-blur-md"
+        className="app-preset-selector inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:gap-x-7"
       >
         {PRESET_ORDER.map((id) => {
           const preset = TIMER_PRESETS[id];
@@ -69,10 +69,10 @@ export function PresetSelector({
               type="button"
               onClick={() => onSelectPreset(id)}
               aria-pressed={active}
-              className={`rounded-xl px-3.5 py-2 text-xs font-medium transition-all sm:text-sm ${
+              className={`relative min-h-11 rounded-none px-2 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none sm:text-sm ${
                 active
-                  ? "bg-white/18 text-white shadow-sm ring-1 ring-white/25"
-                  : "text-slate-300 hover:bg-white/8 hover:text-white"
+                  ? "text-emerald-100 after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-emerald-300"
+                  : "text-slate-400 hover:text-white"
               }`}
             >
               <span>{preset.label}</span>
@@ -85,7 +85,7 @@ export function PresetSelector({
       </div>
 
       {isCustom && (
-        <div className="flex flex-wrap items-center justify-center gap-3 rounded-xl border border-white/10 bg-slate-950/45 px-4 py-2.5 text-xs text-slate-200 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-center gap-3 border-t border-white/10 px-2 py-3 text-xs text-slate-200">
           <label className="flex items-center gap-2">
             <span className="text-slate-300">Focus (min)</span>
             <input

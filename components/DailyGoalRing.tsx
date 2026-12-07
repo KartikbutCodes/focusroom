@@ -7,6 +7,7 @@ interface DailyGoalRingProps {
   progress: DailyGoalProgress;
   goalMinutes: number;
   onGoalChange?: (minutes: number) => void;
+  variant?: "card" | "inline";
 }
 
 const RADIUS = 25;
@@ -16,6 +17,7 @@ export function DailyGoalRing({
   progress,
   goalMinutes,
   onGoalChange,
+  variant = "card",
 }: DailyGoalRingProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const percentage = Math.round(progress.progress * 100);
@@ -37,7 +39,11 @@ export function DailyGoalRing({
   return (
     <section
       aria-label="Daily focus goal"
-      className="flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/45 px-3 py-2.5 text-xs text-slate-200 backdrop-blur-md"
+      className={`flex items-center gap-3 text-xs text-slate-200 ${
+        variant === "inline"
+          ? "px-1 py-2"
+          : "rounded-2xl border border-white/10 bg-slate-950/45 px-3 py-2.5 backdrop-blur-md"
+      }`}
     >
       <div className="relative h-14 w-14 shrink-0" aria-hidden="true">
         <svg viewBox="0 0 64 64" className="-rotate-90">

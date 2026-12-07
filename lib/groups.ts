@@ -95,10 +95,39 @@ export function groupErrorMessage(error: unknown): string {
   if (code === "PGRST116") {
     return "That group could not be found.";
   }
-  if (message && !code.startsWith("PGRST") && !code.startsWith("22") && !code.startsWith("23")) {
-    return message;
+  if (
+    lower.includes("rate limit") ||
+    lower.includes("too many requests") ||
+    getHttpStatus(error) === 429
+  ) {
+    return "Too many requests right now. Please wait a moment and try again.";
   }
   return "Something went wrong with the group request. Please try again.";
+}
+
+function sanitizeStudyGroup(value: unknown): StudyGroup | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  if (
+    typeof row.id !== "string" ||
+    row.id.length === 0 ||
+    row.id.length > 128 ||
+    typeof row.name !== "string" ||
+    row.name.length > 80 ||
+    typeof row.invite_code !== "string" ||
+    row.invite_code.length > 64 ||
+    typeof row.owner_id !== "string" ||
+    row.owner_id.length === 0 ||
+    row.owner_id.length > 128
+  ) {
+    return null;
+  }
+  return {
+    id: row.id,
+    name: row.name.trim() || "Study group",
+    invite_code: row.invite_code,
+    owner_id: row.owner_id,
+  };
 }
 
 function isMissingDistractionMetricsColumn(error: unknown): boolean {
@@ -149,10 +178,11 @@ export async function listStudyGroups(): Promise<StudyGroup[]> {
   const groups: StudyGroup[] = [];
   const seen = new Set<string>();
   for (const row of data ?? []) {
-    const group = Array.isArray(row.groups) ? row.groups[0] : row.groups;
-    if (group && typeof group.id === "string" && !seen.has(group.id)) {
+    const rawGroup = Array.isArray(row.groups) ? row.groups[0] : row.groups;
+    const group = sanitizeStudyGroup(rawGroup);
+    if (group && !seen.has(group.id)) {
       seen.add(group.id);
-      groups.push(group as StudyGroup);
+      groups.push(group);
     }
   }
   return groups;
@@ -167,7 +197,7 @@ export async function getStudyGroup(id: string): Promise<StudyGroup | null> {
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
-  return (data as StudyGroup | null) ?? null;
+  return sanitizeStudyGroup(data);
 }
 
 export async function listGroupMembers(
@@ -182,19 +212,32 @@ export async function listGroupMembers(
     .order("joined_at", { ascending: true });
   if (error) throw error;
 
-  return (data ?? []).map((row) => {
+  const members: GroupMember[] = [];
+  for (const row of data ?? []) {
+    if (
+      !row ||
+      typeof row.user_id !== "string" ||
+      row.user_id.length === 0 ||
+      row.user_id.length > 128 ||
+      typeof row.joined_at !== "string" ||
+      row.joined_at.length > 64
+    ) {
+      continue;
+    }
     const profile = Array.isArray(row.profiles)
       ? row.profiles[0]
       : row.profiles;
-    return {
+    const rawNickname =
+      profile && typeof profile === "object" && typeof profile.nickname === "string"
+        ? profile.nickname.trim().slice(0, 40)
+        : "";
+    members.push({
       user_id: row.user_id,
       joined_at: row.joined_at,
-      nickname:
-        typeof profile?.nickname === "string" && profile.nickname.trim()
-          ? profile.nickname
-          : "Member",
-    };
-  });
+      nickname: rawNickname || "Member",
+    });
+  }
+  return members;
 }
 
 export async function leaveStudyGroup(groupId: string): Promise<void> {
@@ -239,24 +282,44 @@ export async function listGroupSessions(
       if (options.completedOnly) query = query.eq("completed", true);
       const { data, error } = await query;
       if (error) throw error;
-      sessions.push(...(data ?? []).map((row) => {
+      for (const row of data ?? []) {
+        if (
+          !row ||
+          typeof row.user_id !== "string" ||
+          row.user_id.length === 0 ||
+          row.user_id.length > 128 ||
+          typeof row.started_at !== "string" ||
+          row.started_at.length > 64 ||
+          typeof row.focused_ms !== "number" ||
+          !Number.isFinite(row.focused_ms) ||
+          row.focused_ms < 0 ||
+          typeof row.completed !== "boolean"
+        ) {
+          continue;
+        }
         const rowWithMetrics =
           "distractions" in row && "away_ms" in row ? row : null;
-        return {
+        sessions.push({
           user_id: row.user_id,
           started_at: row.started_at,
           focused_ms: row.focused_ms,
           completed: row.completed,
           distractions:
-            rowWithMetrics && typeof rowWithMetrics.distractions === "number"
+            rowWithMetrics &&
+            typeof rowWithMetrics.distractions === "number" &&
+            Number.isFinite(rowWithMetrics.distractions) &&
+            rowWithMetrics.distractions >= 0
               ? rowWithMetrics.distractions
               : null,
           away_ms:
-            rowWithMetrics && typeof rowWithMetrics.away_ms === "number"
+            rowWithMetrics &&
+            typeof rowWithMetrics.away_ms === "number" &&
+            Number.isFinite(rowWithMetrics.away_ms) &&
+            rowWithMetrics.away_ms >= 0
               ? rowWithMetrics.away_ms
               : null,
-        };
-      }));
+        });
+      }
       if (!data || data.length < batchSize) return sessions;
     }
   }
@@ -414,7 +477,7 @@ export async function recordGroupSession(
         return {
           success: false,
           rejected: true,
-          error: getErrorMessage(error) || groupErrorMessage(error),
+          error: groupErrorMessage(error),
         };
       }
       lastError = error;
@@ -428,12 +491,9 @@ export async function recordGroupSession(
       break;
     }
   }
-  const code = getErrorCode(lastError);
-  const message = getErrorMessage(lastError);
-  console.error({ code, message });
   return {
     success: false,
     permissionDenied: isPermissionDenied(lastError, lastHttpStatus),
-    error: message || groupErrorMessage(lastError),
+    error: groupErrorMessage(lastError),
   };
 }

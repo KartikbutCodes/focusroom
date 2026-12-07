@@ -181,8 +181,8 @@ export function parseIcsEvents(content: string): IcsParseResult {
         const summary = current.summary?.trim();
         if (summary && current.start && !/<\/?[a-z][^>]*>/i.test(summary)) {
           events.push({
-            uid: current.uid || `event-${events.length + 1}`,
-            summary: summary.slice(0, 120),
+            uid: (current.uid || `event-${events.length + 1}`).slice(0, 160),
+            summary: summary.replace(/[\r\n\u0000-\u001f\u007f]/g, " ").trim().slice(0, 60),
             targetDate: current.start.date,
             targetTime: current.start.time,
             startsAt: current.start.timestamp,

@@ -73,21 +73,64 @@ export async function estimateServerClockOffset(): Promise<number> {
   return bestSample.offsetMs;
 }
 
-function isPresenceState(value: unknown): value is GroupPresenceState {
-  if (!value || typeof value !== "object") return false;
-  const state = value as Partial<GroupPresenceState>;
-  return (
-    typeof state.userId === "string" &&
-    typeof state.nickname === "string" &&
-    (state.status === "focusing" ||
-      state.status === "break" ||
-      state.status === "idle") &&
-    (state.phaseStartedAt === null ||
-      typeof state.phaseStartedAt === "number") &&
-    typeof state.phaseDurationMs === "number" &&
-    typeof state.presetLabel === "string" &&
-    state.timeBase === "server"
-  );
+function sanitizePresenceState(value: unknown): GroupPresenceState | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const state = value as Record<string, unknown>;
+  if (
+    typeof state.userId !== "string" ||
+    state.userId.length === 0 ||
+    state.userId.length > 128 ||
+    typeof state.nickname !== "string" ||
+    state.nickname.length > 40 ||
+    (state.status !== "focusing" &&
+      state.status !== "break" &&
+      state.status !== "idle") ||
+    (state.phaseStartedAt !== null &&
+      (typeof state.phaseStartedAt !== "number" ||
+        !Number.isFinite(state.phaseStartedAt))) ||
+    typeof state.phaseDurationMs !== "number" ||
+    !Number.isFinite(state.phaseDurationMs) ||
+    state.phaseDurationMs < 0 ||
+    typeof state.presetLabel !== "string" ||
+    state.presetLabel.length > 64 ||
+    state.timeBase !== "server"
+  ) {
+    return null;
+  }
+
+  const clean: GroupPresenceState = {
+    userId: state.userId,
+    nickname: state.nickname.trim() || "Member",
+    status: state.status,
+    phaseStartedAt: state.phaseStartedAt,
+    phaseDurationMs: state.phaseDurationMs,
+    presetLabel: state.presetLabel,
+    timeBase: "server",
+  };
+
+  if (
+    typeof state.breakDurationMs === "number" &&
+    Number.isFinite(state.breakDurationMs) &&
+    state.breakDurationMs >= 0
+  ) {
+    clean.breakDurationMs = state.breakDurationMs;
+  }
+  if (
+    typeof state.completedFocusCount === "number" &&
+    Number.isFinite(state.completedFocusCount) &&
+    state.completedFocusCount >= 0
+  ) {
+    clean.completedFocusCount = Math.floor(state.completedFocusCount);
+  }
+  if (
+    typeof state.subjectName === "string" &&
+    state.subjectName.trim().length > 0 &&
+    state.subjectName.length <= 80
+  ) {
+    clean.subjectName = state.subjectName.trim();
+  }
+
+  return clean;
 }
 
 function isUnauthorizedError(error: unknown): boolean {
@@ -173,8 +216,9 @@ export function connectGroupPresence(
     const state = activeChannel.presenceState<Record<string, unknown>>();
     for (const presences of Object.values(state)) {
       for (const presence of presences) {
-        if (isPresenceState(presence)) {
-          mapped[presence.userId] = presence;
+        const clean = sanitizePresenceState(presence);
+        if (clean) {
+          mapped[clean.userId] = clean;
         }
       }
     }
@@ -292,15 +336,16 @@ export function connectGroupPresence(
       { event: "leave" },
       ({ leftPresences, currentPresences }) => {
         if (!active || channel !== nextChannel) return;
-        const stillPresent = new Set(
-          currentPresences
-            .filter(isPresenceState)
-            .map((presence) => presence.userId),
-        );
+        const stillPresent = new Set<string>();
+        for (const presence of currentPresences) {
+          const clean = sanitizePresenceState(presence);
+          if (clean) stillPresent.add(clean.userId);
+        }
         const leftUserIds = new Set<string>();
         for (const presence of leftPresences) {
-          if (isPresenceState(presence) && !stillPresent.has(presence.userId)) {
-            leftUserIds.add(presence.userId);
+          const clean = sanitizePresenceState(presence);
+          if (clean && !stillPresent.has(clean.userId)) {
+            leftUserIds.add(clean.userId);
           }
         }
         if (leftUserIds.size > 0) callbacks.onLeave([...leftUserIds]);

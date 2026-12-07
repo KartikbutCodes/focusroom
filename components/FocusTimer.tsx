@@ -84,7 +84,7 @@ export function FocusTimer({
   return (
     <section
       aria-label="Focus timer"
-      className="app-timer-card flex w-full max-w-md flex-col items-center rounded-3xl border border-white/12 bg-slate-950/50 px-5 py-4 shadow-2xl backdrop-blur-xl sm:px-7 sm:py-5"
+      className="app-timer-card flex w-full max-w-lg flex-col items-center rounded-3xl border border-white/12 bg-slate-950/50 px-5 py-6 shadow-2xl backdrop-blur-xl sm:px-8 sm:py-7"
     >
       {/* Phase & subject pills */}
       <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
@@ -264,7 +264,7 @@ export function FocusTimer({
       </div>
 
       {/* Circular countdown dial */}
-      <div className="relative flex h-48 w-48 items-center justify-center sm:h-52 sm:w-52">
+      <div className="home-timer-dial relative flex h-48 w-48 items-center justify-center sm:h-52 sm:w-52">
         <svg
           className="-rotate-90 transform"
           width="256"
@@ -340,7 +340,7 @@ export function FocusTimer({
 
       {startBlocked && (
         <p className="mt-3 text-center text-xs text-amber-200/90">
-          Create and pick a subject above before starting.
+          Create and pick a subject to start.
         </p>
       )}
 

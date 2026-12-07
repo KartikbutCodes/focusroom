@@ -162,3 +162,18 @@ export interface StudyPlan {
   blocks: PlannerBlock[];
   warnings: PlannerWarning[];
 }
+
+export interface PlannerExamDraft extends PlannerExam {
+  syllabusText: string;
+}
+
+export interface PlannerWorkspace {
+  version: 1;
+  exams: PlannerExamDraft[];
+  availableHoursByWeekday: Partial<Record<PlannerWeekday, number>>;
+  blockMinutes: number;
+  weakSubjectIds: string[];
+  /** Extracted or manually adjusted topics, absent in Phase 2 saves. */
+  topicsByExam?: Record<string, PlannerTopic[]>;
+  plan: StudyPlan | null;
+}

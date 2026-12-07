@@ -6,10 +6,24 @@ const ROOT_SHELL_URL = new URL("/", self.location.origin).href;
 function isNeverCachePath(pathname) {
   return pathname === "/api" ||
     pathname.startsWith("/api/") ||
+    pathname === "/auth" ||
+    pathname.startsWith("/auth/") ||
     pathname.startsWith("/auth/v1/") ||
     pathname.startsWith("/rest/v1/") ||
     pathname.startsWith("/storage/v1/") ||
     pathname.startsWith("/functions/v1/");
+}
+
+function isSupabaseHost(hostname) {
+  return hostname === "supabase.co" || hostname.endsWith(".supabase.co");
+}
+
+function isCacheableShellResponse(response) {
+  if (!response || !response.ok || response.type !== "basic") return false;
+  const cacheControl = (response.headers.get("cache-control") || "").toLowerCase();
+  if (cacheControl.includes("no-store") || cacheControl.includes("private")) return false;
+  if (response.headers.has("set-cookie")) return false;
+  return true;
 }
 
 async function cacheShellAssets(cache, html) {
@@ -67,9 +81,16 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
+  if (request.headers.has("authorization")) return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || isNeverCachePath(url.pathname)) return;
+  if (
+    url.origin !== self.location.origin ||
+    isSupabaseHost(url.hostname) ||
+    isNeverCachePath(url.pathname)
+  ) {
+    return;
+  }
 
   if (request.mode === "navigate" && url.pathname === "/") {
     event.respondWith((async () => {
@@ -93,7 +114,7 @@ self.addEventListener("fetch", (event) => {
       const cached = await cache.match(request);
       if (cached) return cached;
       const response = await fetch(request);
-      if (response.ok && response.type === "basic") {
+      if (isCacheableShellResponse(response)) {
         await cache.put(request, response.clone());
       }
       return response;
@@ -107,7 +128,7 @@ self.addEventListener("fetch", (event) => {
       const cached = await cache.match(request);
       if (cached) return cached;
       const response = await fetch(request);
-      if (response.ok && response.type === "basic") {
+      if (isCacheableShellResponse(response)) {
         await cache.put(request, response.clone());
       }
       return response;

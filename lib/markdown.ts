@@ -59,11 +59,14 @@ function renderInline(text: string): string {
   // Strikethrough: ~~…~~
   s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
 
-  // Links: [text](url)  — text was already escaped, href is validated.
+  // Links: [text](url) — text was already escaped, href is validated.
+  // Images (![alt](url)) must render as plain text, never <img> or <a>.
   s = s.replace(
-    /\[([^\]]+)\]\(([^)]+)\)/g,
-    (_, linkText, href) =>
-      `<a href="${safeHref(href)}" target="_blank" rel="noopener noreferrer">${linkText}</a>`,
+    /(!?)\[([^\]]+)\]\(([^)]+)\)/g,
+    (fullMatch, bang, linkText, href) => {
+      if (bang === "!") return fullMatch;
+      return `<a href="${safeHref(href)}" target="_blank" rel="noopener noreferrer">${linkText}</a>`;
+    },
   );
 
   return s;

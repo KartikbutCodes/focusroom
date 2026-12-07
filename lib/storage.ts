@@ -9,6 +9,12 @@ import type {
   StudyThemeId,
   Subject,
   SubjectNote,
+  PlannerWorkspace,
+  PlannerInput,
+  PlannerBlock,
+  PlannerWarning,
+  PlannerTopic,
+  StudyPlan,
 } from "./types";
 import type { BadgeId } from "./progress";
 import type { BackupData } from "./backup";
@@ -37,6 +43,7 @@ const STORAGE_KEYS = {
   keepScreenAwake: "focusroom:v1:keep-screen-awake",
   studyTheme: "focusroom:v1:study-theme",
   badgeTitle: "focusroom:v1:badge-title",
+  planner: "focusroom:v1:planner",
 } as const;
 
 const DEFAULT_TONE: FocusTone = "gentle";
@@ -65,6 +72,7 @@ const dailyGoalListeners = new Set<Listener>();
 const wakeLockSettingListeners = new Set<Listener>();
 const studyThemeListeners = new Set<Listener>();
 const badgeTitleListeners = new Set<Listener>();
+const plannerListeners = new Set<Listener>();
 
 let timerCache: PersistedTimerState | undefined;
 let examCache: ExamGoal | null | undefined;
@@ -82,6 +90,7 @@ let dailyGoalCache: number | undefined;
 let wakeLockSettingCache: boolean | undefined;
 let studyThemeCache: StudyThemeId | undefined;
 let badgeTitleCache: BadgeId | null | undefined;
+let plannerCache: PlannerWorkspace | null | undefined;
 let storageEventBound = false;
 
 function isBrowser(): boolean {
@@ -156,6 +165,9 @@ function ensureStorageListener(): void {
     } else if (event.key === STORAGE_KEYS.badgeTitle) {
       badgeTitleCache = undefined;
       badgeTitleListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.planner) {
+      plannerCache = undefined;
+      plannerListeners.forEach((listener) => listener());
     }
   });
 }
@@ -191,27 +203,196 @@ function removeKey(key: string): void {
   }
 }
 
-function normalizeTimerState(
-  raw: Partial<PersistedTimerState> | null,
-): PersistedTimerState {
-  if (!raw) return DEFAULT_TIMER_SNAPSHOT;
-  // Backfill fields added in Part 2 so Part 1 localStorage entries stay compatible.
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isFiniteNonNegative(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function normalizeStoredId(value: unknown, maxLength = 128): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > maxLength) return null;
+  return trimmed;
+}
+
+function normalizeExamGoal(raw: unknown): ExamGoal | null {
+  if (!isPlainObject(raw)) return null;
+  if (
+    typeof raw.name !== "string" ||
+    typeof raw.targetDate !== "string" ||
+    typeof raw.targetTime !== "string"
+  ) {
+    return null;
+  }
+  const name = raw.name.trim().slice(0, 60);
+  if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(raw.targetDate)) return null;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(raw.targetTime)) return null;
+  return { name, targetDate: raw.targetDate, targetTime: raw.targetTime };
+}
+
+function normalizeSubject(raw: unknown): Subject | null {
+  if (!isPlainObject(raw)) return null;
+  const id = normalizeStoredId(raw.id);
+  if (!id || typeof raw.name !== "string" || typeof raw.color !== "string") {
+    return null;
+  }
+  const name = raw.name.trim().slice(0, 80);
+  if (!name) return null;
+  const color = /^#[\da-f]{6}$/i.test(raw.color) ? raw.color : "#818cf8";
+  const createdAt = isFiniteNonNegative(raw.createdAt) ? raw.createdAt : 0;
+  return { id, name, color, createdAt };
+}
+
+function normalizeSession(raw: unknown): StudySession | null {
+  if (!isPlainObject(raw)) return null;
+  const id = normalizeStoredId(raw.id);
+  const subjectId = normalizeStoredId(raw.subjectId);
+  if (
+    !id ||
+    !subjectId ||
+    !isFiniteNonNegative(raw.startedAt) ||
+    !isFiniteNonNegative(raw.endedAt) ||
+    !isFiniteNonNegative(raw.plannedMs) ||
+    !isFiniteNonNegative(raw.actualFocusedMs) ||
+    typeof raw.completed !== "boolean"
+  ) {
+    return null;
+  }
+  const clean: StudySession = {
+    id,
+    subjectId,
+    startedAt: raw.startedAt,
+    endedAt: Math.max(raw.startedAt, raw.endedAt),
+    plannedMs: raw.plannedMs,
+    actualFocusedMs: raw.actualFocusedMs,
+    completed: raw.completed,
+  };
+  if (isFiniteNonNegative(raw.distractions)) clean.distractions = Math.floor(raw.distractions);
+  if (isFiniteNonNegative(raw.awayMs)) clean.awayMs = raw.awayMs;
+  if (isFiniteNonNegative(raw.idleMs)) clean.idleMs = raw.idleMs;
+  if (typeof raw.intention === "string" && raw.intention.length <= 2_000) {
+    clean.intention = raw.intention;
+  }
+  if (raw.intentionResult === "yes" || raw.intentionResult === "partly" || raw.intentionResult === "no") {
+    clean.intentionResult = raw.intentionResult;
+  }
+  if (raw.mode === "reading") clean.mode = "reading";
+  return clean;
+}
+
+function normalizeNotesRecord(raw: unknown): Record<string, SubjectNote> {
+  if (!isPlainObject(raw)) return EMPTY_NOTES;
+  const clean: Record<string, SubjectNote> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const id = normalizeStoredId(key);
+    if (!id || !isPlainObject(value) || typeof value.content !== "string") continue;
+    clean[id] = {
+      subjectId: id,
+      content: value.content.slice(0, 500_000),
+      updatedAt: isFiniteNonNegative(value.updatedAt) ? value.updatedAt : 0,
+    };
+  }
+  return clean;
+}
+
+function normalizeTimerState(raw: unknown): PersistedTimerState {
+  if (!isPlainObject(raw)) return DEFAULT_TIMER_SNAPSHOT;
+  const presetId =
+    raw.presetId === "pomodoro" ||
+    raw.presetId === "deep-work" ||
+    raw.presetId === "custom"
+      ? raw.presetId
+      : DEFAULT_TIMER_SNAPSHOT.presetId;
+  const phase =
+    raw.phase === "focus" || raw.phase === "break"
+      ? raw.phase
+      : DEFAULT_TIMER_SNAPSHOT.phase;
+  const status =
+    raw.status === "idle" || raw.status === "running" || raw.status === "paused"
+      ? raw.status
+      : DEFAULT_TIMER_SNAPSHOT.status;
+  const rawCustom = isPlainObject(raw.customDurations) ? raw.customDurations : null;
+  const customDurations = {
+    focusMinutes:
+      rawCustom && isFiniteNonNegative(rawCustom.focusMinutes)
+        ? Math.min(180, Math.max(1, Math.round(rawCustom.focusMinutes)))
+        : DEFAULT_TIMER_SNAPSHOT.customDurations.focusMinutes,
+    breakMinutes:
+      rawCustom && isFiniteNonNegative(rawCustom.breakMinutes)
+        ? Math.min(60, Math.max(1, Math.round(rawCustom.breakMinutes)))
+        : DEFAULT_TIMER_SNAPSHOT.customDurations.breakMinutes,
+  };
+
   return {
-    ...DEFAULT_TIMER_SNAPSHOT,
-    ...raw,
-    sessionStartedAt: raw.sessionStartedAt ?? null,
-    sessionPlannedMs: raw.sessionPlannedMs ?? null,
-    accumulatedFocusMs: raw.accumulatedFocusMs ?? 0,
-    activeSubjectId: raw.activeSubjectId ?? null,
-    distractions: raw.distractions ?? 0,
-    awayMs: raw.awayMs ?? 0,
-    idleMs: raw.idleMs ?? 0,
-    awayStartedAt: raw.awayStartedAt ?? null,
-    lastActivityAt: raw.lastActivityAt ?? null,
+    presetId,
+    customDurations,
+    phase,
+    status,
+    startedAt: isFiniteNonNegative(raw.startedAt) ? raw.startedAt : null,
+    durationMs: isFiniteNonNegative(raw.durationMs)
+      ? raw.durationMs
+      : DEFAULT_TIMER_SNAPSHOT.durationMs,
+    remainingMsWhenPaused: isFiniteNonNegative(raw.remainingMsWhenPaused)
+      ? raw.remainingMsWhenPaused
+      : null,
+    completedFocusCount: isFiniteNonNegative(raw.completedFocusCount)
+      ? Math.floor(raw.completedFocusCount)
+      : 0,
+    sessionStartedAt: isFiniteNonNegative(raw.sessionStartedAt)
+      ? raw.sessionStartedAt
+      : null,
+    sessionPlannedMs: isFiniteNonNegative(raw.sessionPlannedMs)
+      ? raw.sessionPlannedMs
+      : null,
+    accumulatedFocusMs: isFiniteNonNegative(raw.accumulatedFocusMs)
+      ? raw.accumulatedFocusMs
+      : 0,
+    activeSubjectId: normalizeStoredId(raw.activeSubjectId),
+    distractions: isFiniteNonNegative(raw.distractions)
+      ? Math.floor(raw.distractions)
+      : 0,
+    awayMs: isFiniteNonNegative(raw.awayMs) ? raw.awayMs : 0,
+    idleMs: isFiniteNonNegative(raw.idleMs) ? raw.idleMs : 0,
+    awayStartedAt: isFiniteNonNegative(raw.awayStartedAt)
+      ? raw.awayStartedAt
+      : null,
+    lastActivityAt: isFiniteNonNegative(raw.lastActivityAt)
+      ? raw.lastActivityAt
+      : null,
     sessionIntention:
-      typeof raw.sessionIntention === "string" ? raw.sessionIntention : undefined,
+      typeof raw.sessionIntention === "string"
+        ? raw.sessionIntention.slice(0, 2_000)
+        : undefined,
     readingMode: raw.readingMode === true,
   };
+}
+
+function normalizeJoinedGroupSession(raw: unknown): JoinedGroupSession | null {
+  if (!isPlainObject(raw)) return null;
+  const groupId = normalizeStoredId(raw.groupId);
+  if (!groupId || typeof raw.nickname !== "string") return null;
+  const nickname = raw.nickname.trim().slice(0, 40);
+  if (!nickname) return null;
+  const clean: JoinedGroupSession = {
+    groupId,
+    nickname,
+    originalTimerState: normalizeTimerState(raw.originalTimerState),
+  };
+  const hostUserId = normalizeStoredId(raw.hostUserId);
+  if (hostUserId) clean.hostUserId = hostUserId;
+  if (isFiniteNonNegative(raw.hostPhaseStartedAt)) {
+    clean.hostPhaseStartedAt = raw.hostPhaseStartedAt;
+  }
+  if (isFiniteNonNegative(raw.hostPhaseDurationMs)) {
+    clean.hostPhaseDurationMs = raw.hostPhaseDurationMs;
+  }
+  if (isFiniteNonNegative(raw.hostBreakDurationMs)) {
+    clean.hostBreakDurationMs = raw.hostBreakDurationMs;
+  }
+  return clean;
 }
 
 // --- Timer ---
@@ -261,7 +442,7 @@ export function subscribeExam(listener: Listener): () => void {
 
 export function getExamSnapshot(): ExamGoal | null {
   if (examCache === undefined) {
-    examCache = readJson<ExamGoal>(STORAGE_KEYS.exam);
+    examCache = normalizeExamGoal(readJson<unknown>(STORAGE_KEYS.exam));
   }
   return examCache;
 }
@@ -294,8 +475,10 @@ export function subscribeSubjects(listener: Listener): () => void {
 
 export function getSubjectsSnapshot(): Subject[] {
   if (subjectsCache === undefined) {
-    const parsed = readJson<Subject[]>(STORAGE_KEYS.subjects);
-    subjectsCache = Array.isArray(parsed) ? parsed : EMPTY_SUBJECTS;
+    const parsed = readJson<unknown>(STORAGE_KEYS.subjects);
+    subjectsCache = Array.isArray(parsed)
+      ? parsed.map(normalizeSubject).filter((s): s is Subject => s !== null)
+      : EMPTY_SUBJECTS;
   }
   return subjectsCache;
 }
@@ -382,7 +565,9 @@ export function subscribeSelectedSubject(listener: Listener): () => void {
 
 export function getSelectedSubjectSnapshot(): string | null {
   if (selectedSubjectCache === undefined) {
-    selectedSubjectCache = readJson<string>(STORAGE_KEYS.selectedSubjectId);
+    selectedSubjectCache = normalizeStoredId(
+      readJson<unknown>(STORAGE_KEYS.selectedSubjectId),
+    );
   }
   return selectedSubjectCache;
 }
@@ -413,8 +598,10 @@ export function subscribeSessions(listener: Listener): () => void {
 
 export function getSessionsSnapshot(): StudySession[] {
   if (sessionsCache === undefined) {
-    const parsed = readJson<StudySession[]>(STORAGE_KEYS.sessions);
-    sessionsCache = Array.isArray(parsed) ? parsed : EMPTY_SESSIONS;
+    const parsed = readJson<unknown>(STORAGE_KEYS.sessions);
+    sessionsCache = Array.isArray(parsed)
+      ? parsed.map(normalizeSession).filter((s): s is StudySession => s !== null)
+      : EMPTY_SESSIONS;
   }
   return sessionsCache;
 }
@@ -525,11 +712,7 @@ export function subscribeNotes(listener: Listener): () => void {
 
 function getAllNotesRecord(): Record<string, SubjectNote> {
   if (notesCache === undefined) {
-    const parsed = readJson<Record<string, SubjectNote>>(STORAGE_KEYS.notes);
-    notesCache =
-      parsed && typeof parsed === "object" && !Array.isArray(parsed)
-        ? parsed
-        : EMPTY_NOTES;
+    notesCache = normalizeNotesRecord(readJson<unknown>(STORAGE_KEYS.notes));
   }
   return notesCache;
 }
@@ -698,7 +881,9 @@ export function subscribeActiveGroup(listener: Listener): () => void {
 
 export function getActiveGroupSnapshot(): string | null {
   if (activeGroupCache === undefined) {
-    activeGroupCache = readJson<string>(STORAGE_KEYS.activeGroupId);
+    activeGroupCache = normalizeStoredId(
+      readJson<unknown>(STORAGE_KEYS.activeGroupId),
+    );
   }
   return activeGroupCache;
 }
@@ -759,8 +944,8 @@ export function subscribeJoinedGroupSession(listener: Listener): () => void {
 
 export function getJoinedGroupSessionSnapshot(): JoinedGroupSession | null {
   if (joinedGroupSessionCache === undefined) {
-    joinedGroupSessionCache = readJson<JoinedGroupSession>(
-      STORAGE_KEYS.joinedGroupSession,
+    joinedGroupSessionCache = normalizeJoinedGroupSession(
+      readJson<unknown>(STORAGE_KEYS.joinedGroupSession),
     );
   }
   return joinedGroupSessionCache;
@@ -947,4 +1132,143 @@ export class StorageFullError extends Error {
     super(message);
     this.name = "StorageFullError";
   }
+}
+
+// PLANNER — versioned local persistence for the study planner.
+function normalizePlannerDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day, 12);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+function normalizePlannerWorkspace(raw: unknown): PlannerWorkspace | null {
+  if (!isPlainObject(raw) || raw.version !== 1 || !Array.isArray(raw.exams)) return null;
+  const exams = raw.exams.flatMap((value) => {
+    if (!isPlainObject(value)) return [];
+    const id = normalizeStoredId(value.id);
+    const subjectId = normalizeStoredId(value.subjectId);
+    if (!id || !subjectId || typeof value.name !== "string" || typeof value.syllabusText !== "string" || !normalizePlannerDate(value.date)) return [];
+    const name = value.name.trim().slice(0, 120);
+    if (!name || value.syllabusText.length > 8_000) return [];
+    return [{ id, name, subjectId, date: value.date, syllabusText: value.syllabusText }];
+  }).slice(0, 100);
+  if (exams.length === 0) return null;
+
+  const rawHours = isPlainObject(raw.availableHoursByWeekday) ? raw.availableHoursByWeekday : {};
+  const availableHoursByWeekday: PlannerWorkspace["availableHoursByWeekday"] = {};
+  for (let weekday = 0; weekday <= 6; weekday += 1) {
+    const hours = rawHours[weekday];
+    if (typeof hours === "number" && Number.isFinite(hours)) {
+      availableHoursByWeekday[weekday as 0 | 1 | 2 | 3 | 4 | 5 | 6] = Math.min(24, Math.max(0, hours));
+    }
+  }
+
+  const blockMinutes = typeof raw.blockMinutes === "number" && Number.isInteger(raw.blockMinutes)
+    ? Math.min(180, Math.max(5, raw.blockMinutes))
+    : 25;
+  const weakSubjectIds = Array.isArray(raw.weakSubjectIds)
+    ? [...new Set(raw.weakSubjectIds.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 128))].slice(0, 100)
+    : [];
+
+  const topicsByExam: Record<string, PlannerTopic[]> = {};
+  if (isPlainObject(raw.topicsByExam)) {
+    for (const [examId, rawTopics] of Object.entries(raw.topicsByExam)) {
+      if (examId.length > 128 || !Array.isArray(rawTopics) || rawTopics.length > 40) continue;
+      const topics = rawTopics.flatMap((topic): PlannerTopic[] => {
+        if (!isPlainObject(topic) || typeof topic.name !== "string" || !topic.name.trim() || topic.name.length > 200 ||
+            !Number.isInteger(topic.weight) || (topic.weight as number) < 1 || (topic.weight as number) > 5 ||
+            !Number.isInteger(topic.estimatedBlocks) || (topic.estimatedBlocks as number) < 1 || (topic.estimatedBlocks as number) > 1_000) return [];
+        return [{ name: topic.name.trim(), weight: topic.weight as number, estimatedBlocks: topic.estimatedBlocks as number }];
+      });
+      if (topics.length === rawTopics.length) topicsByExam[examId] = topics;
+    }
+  }
+
+  // Plans are generated locally and revalidated on read to keep malformed saved data harmless.
+  let plan: StudyPlan | null = null;
+  if (isPlainObject(raw.plan) && isPlainObject(raw.plan.input) && Array.isArray(raw.plan.blocks) && Array.isArray(raw.plan.warnings)) {
+    const input = raw.plan.input;
+    const examsValid = Array.isArray(input.exams) && input.exams.length <= 100 && input.exams.every((exam) =>
+      isPlainObject(exam) && typeof exam.id === "string" && exam.id.length <= 128 &&
+      typeof exam.name === "string" && exam.name.length <= 120 &&
+      typeof exam.subjectId === "string" && exam.subjectId.length <= 128 && normalizePlannerDate(exam.date),
+    );
+    const topicsValid = isPlainObject(input.topicsByExam) && Object.values(input.topicsByExam).every((topics) =>
+      Array.isArray(topics) && topics.length <= 5_000 && topics.every((topic) =>
+        isPlainObject(topic) && typeof topic.name === "string" && topic.name.length <= 200 &&
+        Number.isInteger(topic.weight) && (topic.weight as number) >= 1 && (topic.weight as number) <= 5 &&
+        Number.isInteger(topic.estimatedBlocks) && (topic.estimatedBlocks as number) >= 1 && (topic.estimatedBlocks as number) <= 1_000,
+      ),
+    );
+    const planHoursValid = isPlainObject(input.availableHoursByWeekday) && Object.entries(input.availableHoursByWeekday).every(([day, value]) =>
+      /^[0-6]$/.test(day) && typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 24,
+    );
+    const weakIdsValid = Array.isArray(input.weakSubjectIds) && input.weakSubjectIds.length <= 100 && input.weakSubjectIds.every((id) => typeof id === "string" && id.length <= 128);
+    const planInputValid = examsValid && topicsValid && planHoursValid && weakIdsValid && normalizePlannerDate(input.startDate) &&
+      (input.blockMinutes === undefined || (typeof input.blockMinutes === "number" && Number.isInteger(input.blockMinutes) && input.blockMinutes >= 5 && input.blockMinutes <= 180)) &&
+      (input.bufferDaysBeforeExam === undefined || (typeof input.bufferDaysBeforeExam === "number" && Number.isInteger(input.bufferDaysBeforeExam) && input.bufferDaysBeforeExam >= 0 && input.bufferDaysBeforeExam <= 90));
+    const blocks = raw.plan.blocks.flatMap((block): PlannerBlock[] => {
+      if (!isPlainObject(block) || typeof block.id !== "string" || block.id.length > 512 || !normalizePlannerDate(block.date) ||
+          typeof block.examId !== "string" || block.examId.length > 128 || typeof block.subjectId !== "string" || block.subjectId.length > 128 ||
+          typeof block.topic !== "string" || block.topic.length > 200 || (block.kind !== "learn" && block.kind !== "revise") || typeof block.done !== "boolean") return [];
+      const clean: PlannerBlock = { id: block.id, date: block.date, examId: block.examId, subjectId: block.subjectId, topic: block.topic, kind: block.kind, done: block.done };
+      if (typeof block.completedBySessionId === "string" && block.completedBySessionId.length <= 128) clean.completedBySessionId = block.completedBySessionId;
+      return [clean];
+    });
+    const warnings = raw.plan.warnings.flatMap((warning): PlannerWarning[] => {
+      const reasons = ["invalid-input", "capacity", "no-study-days", "buffer-capacity"];
+      if (!isPlainObject(warning) || typeof warning.examId !== "string" || warning.examId.length > 128 ||
+          typeof warning.subjectId !== "string" || warning.subjectId.length > 128 || typeof warning.topic !== "string" || warning.topic.length > 200 ||
+          (warning.kind !== "learn" && warning.kind !== "revise") || !Number.isInteger(warning.count) || (warning.count as number) < 1 ||
+          typeof warning.message !== "string" || warning.message.length > 500 || !reasons.includes(String(warning.reason))) return [];
+      return [{ examId: warning.examId, subjectId: warning.subjectId, topic: warning.topic, kind: warning.kind, count: warning.count as number, reason: warning.reason as PlannerWarning["reason"], message: warning.message }];
+    });
+    if (planInputValid && raw.plan.blocks.length <= 20_000 && blocks.length === raw.plan.blocks.length &&
+        raw.plan.warnings.length <= 5_000 && warnings.length === raw.plan.warnings.length) {
+      plan = { input: input as unknown as PlannerInput, blocks, warnings };
+    }
+  }
+
+  return {
+    version: 1,
+    exams,
+    availableHoursByWeekday,
+    blockMinutes,
+    weakSubjectIds,
+    ...(Object.keys(topicsByExam).length > 0 ? { topicsByExam } : {}),
+    plan,
+  };
+}
+
+export function subscribePlanner(listener: Listener): () => void {
+  ensureStorageListener();
+  plannerListeners.add(listener);
+  return () => plannerListeners.delete(listener);
+}
+
+export function getPlannerSnapshot(): PlannerWorkspace | null {
+  if (plannerCache === undefined) {
+    plannerCache = normalizePlannerWorkspace(readJson<unknown>(STORAGE_KEYS.planner));
+  }
+  return plannerCache;
+}
+
+export function getServerPlannerSnapshot(): PlannerWorkspace | null {
+  return null;
+}
+
+export function savePlannerWorkspace(workspace: PlannerWorkspace): boolean {
+  if (!isBrowser()) return false;
+  const normalized = normalizePlannerWorkspace(workspace);
+  // Never replace a useful saved plan with an accidentally empty draft.
+  if (!normalized) return false;
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.planner, JSON.stringify(normalized));
+  } catch {
+    return false;
+  }
+  plannerCache = normalized;
+  plannerListeners.forEach((listener) => listener());
+  return true;
 }
