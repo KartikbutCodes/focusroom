@@ -21,15 +21,15 @@ export function GroupMemberDistractionMetrics({
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm font-medium text-slate-100">
+        <p className="type-body  text-slate-100">
           {member.nickname}
           {isCurrentUser && (
-            <span className="ml-2 text-[10px] font-normal uppercase tracking-wide text-indigo-200">
+            <span className="ml-2 type-caption  type-eyebrow  text-indigo-200">
               You
             </span>
           )}
         </p>
-        <p className="text-xs text-slate-400">
+        <p className="type-caption text-slate-400">
           {member.focusSessionCount}{" "}
           {member.focusSessionCount === 1 ? "session" : "sessions"}
         </p>
@@ -51,14 +51,14 @@ export function GroupMemberDistractionMetrics({
             />
           </div>
           {member.trackedSessionCount < member.focusSessionCount && (
-            <p className="mt-2 text-[11px] leading-5 text-slate-400">
+            <p className="mt-2 type-caption  text-slate-400">
               Details are available for {member.trackedSessionCount} of{" "}
               {member.focusSessionCount} sessions.
             </p>
           )}
         </>
       ) : (
-        <p className="mt-2 text-xs text-slate-400">
+        <p className="mt-2 type-caption text-slate-400">
           Distraction details are not tracked for this week&apos;s sessions.
         </p>
       )}

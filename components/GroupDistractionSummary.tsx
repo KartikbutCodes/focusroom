@@ -27,11 +27,11 @@ export function GroupDistractionSummary({
       <div>
         <h3
           id="distraction-summary-title"
-          className="text-lg font-semibold text-white"
+          className="type-subheading  text-white"
         >
           Focus patterns
         </h3>
-        <p className="mt-1 text-xs leading-5 text-slate-400">
+        <p className="mt-1 type-caption  text-slate-400">
           These are session patterns, not a measure of effort or ability.
         </p>
       </div>
@@ -39,7 +39,7 @@ export function GroupDistractionSummary({
       {!metricsAvailable && (
         <p
           role="status"
-          className="rounded-xl border border-amber-200/15 bg-amber-100/5 px-3 py-2.5 text-xs leading-5 text-amber-100"
+          className="rounded-xl border border-amber-200/15 bg-amber-100/5 px-3 py-2.5 type-caption  text-amber-100"
         >
           Distraction sharing needs the latest Supabase migration. Existing
           group focus stats still work; apply the migration to enable these
@@ -49,11 +49,11 @@ export function GroupDistractionSummary({
 
       <div className="rounded-xl border border-indigo-200/15 bg-indigo-300/5 p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h4 className="text-sm font-semibold text-slate-100">
+          <h4 className="type-body  text-slate-100">
             Your focus snapshot
           </h4>
           {ownStats && (
-            <span className="text-[11px] text-slate-400">
+            <span className="type-caption text-slate-400">
               {ownStats.focusSessionCount}{" "}
               {ownStats.focusSessionCount === 1 ? "session" : "sessions"} this
               week
@@ -61,7 +61,7 @@ export function GroupDistractionSummary({
           )}
         </div>
         {!metricsAvailable || !ownStats || ownStats.trackedSessionCount === 0 ? (
-          <p className="mt-3 text-xs leading-5 text-slate-400">
+          <p className="mt-3 type-caption  text-slate-400">
             {metricsAvailable
               ? "No distraction details are available for your sessions this week yet."
               : "Apply the latest Supabase migration to start sharing distraction details."}
@@ -83,7 +83,7 @@ export function GroupDistractionSummary({
               />
             </div>
             {ownStats.trackedSessionCount < ownStats.focusSessionCount && (
-              <p className="mt-2 text-[11px] leading-5 text-slate-400">
+              <p className="mt-2 type-caption  text-slate-400">
                 Details are available for {ownStats.trackedSessionCount} of{" "}
                 {ownStats.focusSessionCount} sessions; older sessions may not
                 contain them.
@@ -114,15 +114,15 @@ export function GroupDistractionSummary({
 
       <div>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h4 className="text-sm font-semibold text-slate-100">
+          <h4 className="type-body  text-slate-100">
             Member check-ins
           </h4>
-          <p className="text-[11px] text-slate-400">
+          <p className="type-caption text-slate-400">
             Shared with everyone in this group
           </p>
         </div>
         {!metricsAvailable ? null : stats.memberStats.length === 0 ? (
-          <p className="mt-3 text-xs text-slate-400">
+          <p className="mt-3 type-caption text-slate-400">
             No group member activity to show yet.
           </p>
         ) : (
@@ -139,7 +139,7 @@ export function GroupDistractionSummary({
       </div>
 
       {metricsAvailable && stats.trackedSessionCount < stats.sessionCount && (
-        <p className="text-[11px] leading-5 text-slate-400">
+        <p className="type-caption  text-slate-400">
           Distraction details are available for {stats.trackedSessionCount} of{" "}
           {stats.sessionCount} group sessions this week. Older sessions may not
           contain these measures.

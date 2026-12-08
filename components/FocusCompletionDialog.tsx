@@ -49,11 +49,11 @@ export function FocusCompletionDialog({
       >
         <h2
           id="focus-completion-title"
-          className="text-sm font-semibold text-white"
+          className="type-body  text-white"
         >
           Did you finish it?
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-emerald-100">
+        <p className="mt-2 type-body  text-emerald-100">
           {intention}
         </p>
         <div className="mt-5 grid grid-cols-3 gap-2">
@@ -63,7 +63,7 @@ export function FocusCompletionDialog({
               ref={index === 0 ? firstButtonRef : undefined}
               type="button"
               onClick={() => onChoose(result)}
-              className="rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-900/50"
+              className="rounded-xl border border-white/15 bg-white/8 px-3 py-2 type-caption  text-white hover:bg-emerald-900/50"
             >
               {label}
             </button>

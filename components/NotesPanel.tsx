@@ -49,7 +49,7 @@ export function NotesPanel({
         ].join(" ")}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-400">
+          <h2 className="text-slate-400">
             Notes
           </h2>
           <button
@@ -73,7 +73,7 @@ export function NotesPanel({
 
         {subjectId === null ? (
           <div className="flex flex-1 items-center justify-center">
-            <p className="text-center text-xs text-slate-500">
+            <p className="text-center type-caption text-slate-500">
               Select or create a subject
               <br />
               to start taking notes.

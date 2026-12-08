@@ -80,28 +80,28 @@ export function DataTools({ subjects }: DataToolsProps) {
   return (
     <section aria-labelledby="data-tools-title" className="rounded-2xl border border-white/12 bg-slate-950/45 p-5 backdrop-blur-xl">
       <div>
-        <h2 id="data-tools-title" className="text-sm font-semibold text-white">Your local data</h2>
-        <p className="mt-1 text-xs leading-relaxed text-slate-300/75">Export or restore your solo study data. Group and account data are not included.</p>
+        <h2 id="data-tools-title" className="type-body  text-white">Your local data</h2>
+        <p className="mt-1 type-caption  text-slate-300/75">Export or restore your solo study data. Group and account data are not included.</p>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" onClick={exportBackup} className="rounded-xl bg-indigo-300/15 px-3.5 py-2 text-xs font-medium text-indigo-100 hover:bg-indigo-300/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-200">Export backup</button>
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className="rounded-xl border border-white/15 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/8 disabled:opacity-50">Import backup</button>
+        <button type="button" onClick={exportBackup} className="rounded-xl bg-indigo-300/15 px-3.5 py-2 type-caption  text-indigo-100 hover:bg-indigo-300/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-200">Export backup</button>
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className="rounded-xl border border-white/15 px-3.5 py-2 type-caption  text-slate-200 hover:bg-white/8 disabled:opacity-50">Import backup</button>
         <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" onChange={(event) => void selectBackup(event.currentTarget.files?.[0])} />
       </div>
       {pending && (
         <div className="mt-4 rounded-xl border border-indigo-200/20 bg-indigo-300/[0.06] p-4">
-          <h3 className="text-xs font-semibold text-indigo-100">Backup preview</h3>
-          <p className="mt-1 text-[11px] text-slate-400">Created {pendingCreatedAt ? new Date(pendingCreatedAt).toLocaleString() : "unknown date"}</p>
-          <ul className="mt-2 space-y-1 text-xs text-slate-200">{summarize(pending).map((item) => <li key={item}>• {item}</li>)}</ul>
+          <h3 className="type-caption  text-indigo-100">Backup preview</h3>
+          <p className="mt-1 type-caption text-slate-400">Created {pendingCreatedAt ? new Date(pendingCreatedAt).toLocaleString() : "unknown date"}</p>
+          <ul className="mt-2 space-y-1 type-caption text-slate-200">{summarize(pending).map((item) => <li key={item}>• {item}</li>)}</ul>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={() => importBackup("merge")} className="rounded-lg bg-indigo-300/20 px-3 py-2 text-xs text-indigo-100">Merge</button>
-            <button type="button" onClick={() => importBackup("replace")} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-slate-200">Replace</button>
-            <button type="button" onClick={() => { setPending(null); if (fileRef.current) fileRef.current.value = ""; }} className="rounded-lg px-3 py-2 text-xs text-slate-400">Cancel</button>
+            <button type="button" onClick={() => importBackup("merge")} className="rounded-lg bg-indigo-300/20 px-3 py-2 type-caption text-indigo-100">Merge</button>
+            <button type="button" onClick={() => importBackup("replace")} className="rounded-lg border border-white/15 px-3 py-2 type-caption text-slate-200">Replace</button>
+            <button type="button" onClick={() => { setPending(null); if (fileRef.current) fileRef.current.value = ""; }} className="rounded-lg px-3 py-2 type-caption text-slate-400">Cancel</button>
           </div>
         </div>
       )}
-      {subjects.length > 0 && <div className="mt-4 border-t border-white/8 pt-3"><h3 className="text-xs font-medium text-slate-200">Download notes as Markdown</h3><ul className="mt-2 space-y-1">{subjects.map((subject) => <li key={subject.id} className="flex items-center justify-between gap-3 text-xs"><span className="truncate text-slate-400">{subject.name}</span><button type="button" onClick={() => downloadNotes(subject)} className="shrink-0 rounded-lg px-2.5 py-1.5 text-indigo-200 hover:bg-indigo-300/10">Download .md</button></li>)}</ul></div>}
-      {(message || busy) && <p role="status" className="mt-3 text-xs text-slate-300">{busy ? "Checking backup…" : message}</p>}
+      {subjects.length > 0 && <div className="mt-4 border-t border-white/8 pt-3"><h3 className="type-caption  text-slate-200">Download notes as Markdown</h3><ul className="mt-2 space-y-1">{subjects.map((subject) => <li key={subject.id} className="flex items-center justify-between gap-3 type-caption"><span className="truncate text-slate-400">{subject.name}</span><button type="button" onClick={() => downloadNotes(subject)} className="shrink-0 rounded-lg px-2.5 py-1.5 text-indigo-200 hover:bg-indigo-300/10">Download .md</button></li>)}</ul></div>}
+      {(message || busy) && <p role="status" className="mt-3 type-caption text-slate-300">{busy ? "Checking backup…" : message}</p>}
     </section>
   );
 }

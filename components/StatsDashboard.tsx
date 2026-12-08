@@ -119,25 +119,25 @@ export function StatsDashboard() {
     <>
       <SkyBackground palette={skyPalette} theme={studyTheme.theme} />
 
-      <main className="app-page-main relative mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 py-8 sm:px-6 sm:py-10">
+      <main data-study-theme={studyTheme.theme} className="app-page-main relative mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 py-8 sm:px-6 sm:py-10">
         <header className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <BrandLogo className="h-auto w-10 shrink-0" />
-            <h1 className="app-page-title text-lg font-semibold tracking-tight">
-              Focus Stats
+            <h1 className="app-page-title type-display">
+              Focus <em className="accent-italic">stats</em>
             </h1>
           </div>
 
           <Link
             href="/"
-            className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
+            className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 type-caption  text-slate-100 backdrop-blur-md transition-colors hover:bg-white/18"
           >
             Back to timer
           </Link>
         </header>
 
         {!hydrated || now === null ? (
-          <div className="my-12 rounded-2xl border border-white/12 bg-slate-950/45 p-8 text-center text-sm text-slate-300 backdrop-blur-xl">
+          <div className="my-12 rounded-2xl border border-white/12 bg-slate-950/45 p-8 text-center type-body text-slate-300 backdrop-blur-xl">
             Loading study stats...
           </div>
         ) : (
@@ -151,16 +151,16 @@ export function StatsDashboard() {
                 aria-label="No study data"
                 className="flex flex-col items-center rounded-3xl border border-white/12 bg-slate-950/50 px-6 py-12 text-center backdrop-blur-xl"
               >
-                <p className="text-base font-medium text-white">
+                <p className="type-body  text-white">
                   No focus sessions recorded yet
                 </p>
-                <p className="mt-2 max-w-sm text-xs leading-relaxed text-slate-300/80">
+                <p className="mt-2 max-w-sm type-caption  text-slate-300/80">
                   Tag a subject and run a focus session to see your daily totals,
                   subject breakdown, weekly activity, and study streak.
                 </p>
                 <Link
                   href="/"
-                  className="mt-6 rounded-full bg-white px-5 py-2 text-xs font-medium text-slate-950 shadow-lg transition-colors hover:bg-slate-100"
+                  className="mt-6 rounded-full bg-white px-5 py-2 type-caption  text-slate-950 shadow-lg transition-colors hover:bg-slate-100"
                 >
                   Start a focus session
                 </Link>

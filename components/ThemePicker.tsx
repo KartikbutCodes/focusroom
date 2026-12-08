@@ -23,10 +23,10 @@ export function ThemePicker({
       className="w-full max-w-md px-1 py-1"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[10px] font-semibold tracking-[0.18em] text-slate-400 uppercase">
+        <p className="type-eyebrow text-slate-400">
           Room theme
-        </h2>
-        <span className="text-[10px] text-slate-500">
+        </p>
+        <span className="type-caption text-slate-500">
           Best streak: {bestStreak} {bestStreak === 1 ? "day" : "days"}
         </span>
       </div>
@@ -46,9 +46,9 @@ export function ThemePicker({
                   : `Reach a ${theme.requiredStreak}-day best streak to unlock`
               }
               onClick={() => onSelect(theme.id)}
-              className={`min-h-9 rounded-full border px-3 py-1.5 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none ${
+              className={`min-h-11 rounded-full border px-3 py-1.5 type-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none ${
                 selected
-                  ? "border-emerald-200/30 bg-emerald-300/10 font-semibold text-emerald-50"
+                  ? "border-emerald-200/30 bg-emerald-300/10  text-emerald-50"
                   : unlock.unlocked
                     ? "border-transparent bg-transparent text-slate-400 hover:bg-white/[0.04] hover:text-slate-100"
                     : "cursor-not-allowed border-transparent bg-transparent text-slate-500"

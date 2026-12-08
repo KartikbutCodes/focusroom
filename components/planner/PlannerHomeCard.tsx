@@ -11,12 +11,12 @@ export function PlannerHomeCard() {
           </svg>
         </span>
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/70">Study planner</p>
-          <h2 className="mt-0.5 text-sm font-semibold text-white sm:text-base">Give your next exam a clear path.</h2>
-          <p className="mt-1 text-xs text-slate-400">Turn your syllabus into a simple day-by-day study plan.</p>
+          <p className="type-caption  type-eyebrow  text-emerald-200/70">Study planner</p>
+          <h2 className="mt-0.5 type-body  text-white type-body">Give your next exam a <em className="accent-italic">clear path</em>.</h2>
+          <p className="mt-1 type-caption text-slate-400">Turn your syllabus into a simple day-by-day study plan.</p>
         </div>
       </div>
-      <Link href="/planner" className="relative inline-flex min-h-10 items-center justify-start gap-2 self-start px-1 text-xs font-semibold text-emerald-100 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none sm:mt-0 sm:shrink-0 sm:self-auto">
+      <Link href="/planner" className="relative inline-flex min-h-10 items-center justify-start gap-2 self-start px-1 type-caption  text-emerald-100 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none sm:mt-0 sm:shrink-0 sm:self-auto">
         Make my plan
         <span aria-hidden="true">→</span>
       </Link>

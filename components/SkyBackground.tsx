@@ -32,6 +32,7 @@ export function SkyBackground({
         className="theme-atmosphere rainy-window-atmosphere"
       >
         <div className="rainy-window-glow" />
+        <div className="atmosphere-noise" />
         <ThemeMesh className="theme-atmosphere-mesh rainy-window-mesh" />
         <div className="rainy-window-frame" />
         <RainyWindowCanvas />
@@ -42,6 +43,7 @@ export function SkyBackground({
 
   return (
     <div aria-hidden="true" className="focus-atmosphere" data-mood={mood}>
+      <div className="atmosphere-noise" />
       <div
         className="focus-atmosphere-glow"
         style={{ opacity: 0.34 + palette.progress * 0.22 }}
@@ -50,6 +52,7 @@ export function SkyBackground({
         className="focus-atmosphere-glow focus-atmosphere-glow-secondary"
         style={{ opacity: 0.34 + palette.progress * 0.18 }}
       />
+      <div className="focus-atmosphere-glow focus-atmosphere-glow-tertiary" />
       <div className="focus-atmosphere-grid" />
       <ThemeMesh className="focus-atmosphere-mesh" animated />
     </div>

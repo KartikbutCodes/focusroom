@@ -17,14 +17,14 @@ export function PortfolioSocialLink({
       className="portfolio-social-link group flex min-w-0 items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 sm:px-5"
     >
       <span className="min-w-0">
-        <span className="block text-sm font-semibold">{label}</span>
-        <span className="portfolio-muted mt-0.5 block truncate text-xs">
+        <span className="block type-body ">{label}</span>
+        <span className="portfolio-muted mt-0.5 block truncate type-caption">
           {detail}
         </span>
       </span>
       <span
         aria-hidden="true"
-        className="portfolio-social-arrow text-lg transition-transform duration-200"
+        className="portfolio-social-arrow type-subheading transition-transform duration-200"
       >
         ↗
       </span>

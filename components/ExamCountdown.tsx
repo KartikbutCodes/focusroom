@@ -57,43 +57,43 @@ export function ExamCountdown({
           {countdown.hasGoal && goal ? (
             <div className="min-w-0">
               <div className="min-w-0">
-                <span className="truncate text-sm font-semibold tracking-tight text-white">
+                <span className="truncate type-body   text-white">
                   {goal.name}
                 </span>
               </div>
 
               {countdown.isReached ? (
-                <p className="mt-1 text-xs text-amber-200">
+                <p className="mt-1 type-caption text-amber-200">
                   Exam day has arrived — good luck!
                 </p>
               ) : (
-                <p className="mt-1 font-mono text-xs text-slate-300 tabular-nums">
-                  <span className="text-base font-semibold text-white">
+                <p className="mt-1  type-caption text-slate-300 tabular-nums">
+                  <span className="type-body  text-white">
                     {countdown.daysLeft}
                   </span>
                   d{" "}
-                  <span className="text-base font-semibold text-white">
+                  <span className="type-body  text-white">
                     {countdown.hoursLeft}
                   </span>
                   h{" "}
                   {countdown.daysLeft === 0 && (
                     <>
-                      <span className="text-base font-semibold text-white">
+                      <span className="type-body  text-white">
                         {countdown.minutesLeft}
                       </span>
                       m{" "}
                     </>
                   )}
-                  <span className="font-sans text-slate-400">left</span>
+                  <span className=" text-slate-400">left</span>
                 </p>
               )}
             </div>
           ) : (
             <div>
-              <p className="text-sm font-medium text-white">
+              <p className="type-heading text-white">
                 No exam date set
               </p>
-              <p className="mt-0.5 text-xs text-slate-300/80">
+              <p className="mt-0.5 type-caption text-slate-300/80">
                 Set an exam to shift the sky from dusk to dawn as it nears.
               </p>
             </div>
@@ -102,7 +102,7 @@ export function ExamCountdown({
           <button
             type="button"
             onClick={openEditor}
-            className="min-h-10 shrink-0 px-2 text-xs font-medium text-emerald-100 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
+            className="min-h-10 shrink-0 px-2 type-caption  text-emerald-100 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
           >
             {countdown.hasGoal ? "Edit" : "Set exam"}
           </button>
@@ -110,13 +110,11 @@ export function ExamCountdown({
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold tracking-wider text-slate-300 uppercase">
-              Target Exam
-            </h2>
+            <p className="type-eyebrow text-slate-300">Target exam</p>
             <button
               type="button"
               onClick={() => setIsEditing(false)}
-              className="text-xs text-slate-400 hover:text-white"
+              className="type-caption text-slate-400 hover:text-white"
             >
               Cancel
             </button>
@@ -129,27 +127,27 @@ export function ExamCountdown({
             placeholder="e.g., Organic Chemistry Final"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-sm text-white placeholder:text-slate-400 outline-none focus:border-indigo-300/60"
+            className="w-full rounded-xl border border-white/15 bg-white/8 px-3 py-2 type-body text-white placeholder:text-slate-400 outline-none focus:border-indigo-300/60"
           />
 
           <div className="grid grid-cols-2 gap-2.5">
-            <label className="flex flex-col gap-1 text-[11px] text-slate-300">
+            <label className="flex flex-col gap-1 type-caption text-slate-300">
               Exam date
               <input
                 type="date"
                 required
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
-                className="rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs text-white outline-none focus:border-indigo-300/60"
+                className="rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 type-caption text-white outline-none focus:border-indigo-300/60"
               />
             </label>
-            <label className="flex flex-col gap-1 text-[11px] text-slate-300">
+            <label className="flex flex-col gap-1 type-caption text-slate-300">
               Time
               <input
                 type="time"
                 value={targetTime}
                 onChange={(e) => setTargetTime(e.target.value)}
-                className="rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs text-white outline-none focus:border-indigo-300/60"
+                className="rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 type-caption text-white outline-none focus:border-indigo-300/60"
               />
             </label>
           </div>
@@ -159,7 +157,7 @@ export function ExamCountdown({
               <button
                 type="button"
                 onClick={handleClear}
-                className="text-xs text-rose-300/80 hover:text-rose-200"
+                className="type-caption text-rose-300/80 hover:text-rose-200"
               >
                 Remove exam
               </button>
@@ -168,7 +166,7 @@ export function ExamCountdown({
             )}
             <button
               type="submit"
-              className="rounded-xl bg-white px-4 py-1.5 text-xs font-medium text-slate-950 transition-colors hover:bg-slate-100"
+              className="rounded-xl bg-white px-4 py-1.5 type-caption  text-slate-950 transition-colors hover:bg-slate-100"
             >
               Save
             </button>

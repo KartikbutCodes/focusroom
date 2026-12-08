@@ -10,14 +10,14 @@ export function AboutPortfolio() {
       <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6 sm:py-7">
         <Link
           href="/"
-          className="group flex items-center gap-2.5 rounded-full text-sm font-semibold tracking-wide focus-visible:outline-2 focus-visible:outline-offset-4"
+          className="group flex items-center gap-2.5 rounded-full type-body   focus-visible:outline-2 focus-visible:outline-offset-4"
         >
           <BrandLogo className="h-auto w-10 shrink-0 transition-transform duration-300 group-hover:scale-105" />
           <span>FocusRoom</span>
         </Link>
         <Link
           href="/"
-          className="portfolio-nav-link rounded-full border px-4 py-2 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-4 sm:text-sm"
+          className="portfolio-nav-link rounded-full border px-4 py-2 type-caption  transition focus-visible:outline-2 focus-visible:outline-offset-4 type-body"
         >
           Back to the app
         </Link>
@@ -29,21 +29,21 @@ export function AboutPortfolio() {
           className="grid items-center gap-10 py-10 sm:py-16 lg:min-h-[610px] lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20"
         >
           <PortfolioReveal className="relative z-10">
-            <p className="portfolio-kicker inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em]">
+            <p className="portfolio-kicker inline-flex items-center gap-2 rounded-full border px-3 py-1.5 type-caption  type-eyebrow ">
               <span aria-hidden="true" className="portfolio-status-dot h-1.5 w-1.5 rounded-full" />
               Learning by building
             </p>
             <h1
               id="portfolio-title"
-              className="mt-6 max-w-3xl text-5xl font-semibold leading-[1.03] tracking-[-0.055em] sm:text-6xl lg:text-7xl"
+              className="mt-6 max-w-3xl type-display    type-display type-display"
             >
               <span className="portfolio-heading-gradient">{creatorInfo.name}</span>
               <span className="portfolio-title-period">.</span>
             </h1>
-            <p className="portfolio-copy mt-5 text-base font-medium sm:text-lg">
+            <p className="portfolio-copy mt-5 type-body  type-subheading">
               {creatorInfo.role}
             </p>
-            <p className="portfolio-muted mt-5 max-w-xl text-sm leading-7 sm:text-base sm:leading-8">
+            <p className="portfolio-muted mt-5 max-w-xl type-body  type-body ">
               {creatorInfo.introduction}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -51,7 +51,7 @@ export function AboutPortfolio() {
                 href={creatorInfo.github.url}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="portfolio-primary-link inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-4"
+                className="portfolio-primary-link inline-flex items-center gap-2 rounded-full px-5 py-3 type-body  transition focus-visible:outline-2 focus-visible:outline-offset-4"
               >
                 GitHub <span aria-hidden="true">↗</span>
               </a>
@@ -59,12 +59,12 @@ export function AboutPortfolio() {
                 href={creatorInfo.linkedin.url}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="portfolio-secondary-link inline-flex items-center gap-2 rounded-full border px-5 py-3 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-4"
+                className="portfolio-secondary-link inline-flex items-center gap-2 rounded-full border px-5 py-3 type-body  transition focus-visible:outline-2 focus-visible:outline-offset-4"
               >
                 LinkedIn <span aria-hidden="true">↗</span>
               </a>
             </div>
-            <p className="portfolio-muted mt-7 text-xs tracking-wide">
+            <p className="portfolio-muted mt-7 type-caption ">
               A first-year engineering project, built with curiosity.
             </p>
           </PortfolioReveal>
@@ -80,20 +80,20 @@ export function AboutPortfolio() {
               <div className="portfolio-visual-center relative grid h-[52%] w-[52%] place-items-center rounded-full border text-center shadow-2xl">
                 <div>
                   <BrandLogo className="mx-auto h-auto w-20" />
-                  <p className="mt-4 text-xs font-semibold uppercase tracking-[0.2em]">
+                  <p className="mt-4 type-caption  type-eyebrow ">
                     FocusRoom
                   </p>
-                  <p className="portfolio-muted mt-1 text-[11px]">
+                  <p className="portfolio-muted  mt-1 type-caption">
                     find your focus
                   </p>
                 </div>
               </div>
               <span className="portfolio-orbit-dot absolute left-[15%] top-[29%] h-2.5 w-2.5 rounded-full" />
               <span className="portfolio-orbit-dot portfolio-orbit-dot-alt absolute bottom-[19%] right-[21%] h-2 w-2 rounded-full" />
-              <span className="portfolio-orbit-label absolute right-0 top-[22%] rounded-full border px-3 py-1.5 text-[10px] font-medium">
+              <span className="portfolio-orbit-label absolute right-0 top-[22%] rounded-full border px-3 py-1.5 type-caption ">
                 focus
               </span>
-              <span className="portfolio-orbit-label absolute bottom-[16%] left-[5%] rounded-full border px-3 py-1.5 text-[10px] font-medium">
+              <span className="portfolio-orbit-label absolute bottom-[16%] left-[5%] rounded-full border px-3 py-1.5 type-caption ">
                 reset
               </span>
             </div>
@@ -107,21 +107,21 @@ export function AboutPortfolio() {
             className="portfolio-panel grid gap-8 rounded-[1.75rem] border p-6 sm:p-9 lg:grid-cols-[0.7fr_1.3fr] lg:gap-12 lg:p-12"
           >
             <div>
-              <p className="portfolio-kicker text-xs font-semibold uppercase tracking-[0.17em]">
+              <p className="portfolio-kicker type-caption  type-eyebrow ">
                 01 / About me
               </p>
               <h2
                 id="about-title"
-                className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl"
+                className="mt-4 type-heading   type-display"
               >
-                Building as I learn.
+                Building as I <em className="accent-italic">learn</em>.
               </h2>
             </div>
             <div className="max-w-2xl">
-              <p className="portfolio-copy text-sm leading-7 sm:text-base sm:leading-8">
+              <p className="portfolio-copy type-body  type-body ">
                 {creatorInfo.about}
               </p>
-              <p className="portfolio-muted mt-4 text-sm leading-7">
+              <p className="portfolio-muted mt-4 type-body ">
                 This portfolio focuses on the work in this repository rather
                 than a list of credentials. I’m sharing the project and the
                 ideas behind it as they develop.
@@ -136,19 +136,19 @@ export function AboutPortfolio() {
           className="grid gap-8 py-20 sm:py-24 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14"
         >
           <PortfolioReveal>
-            <p className="portfolio-kicker text-xs font-semibold uppercase tracking-[0.17em]">
+            <p className="portfolio-kicker type-caption  type-eyebrow ">
               02 / The idea
             </p>
             <h2
               id="focusroom-title"
-              className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl"
+              className="mt-4 type-display   type-display"
             >
-              A little more focus, all in one place.
+              A little more <em className="accent-italic">focus</em>, all in one place.
             </h2>
-            <p className="portfolio-muted mt-5 text-sm leading-7">
+            <p className="portfolio-muted mt-5 type-body ">
               {creatorInfo.focusRoom.why}
             </p>
-            <p className="portfolio-copy mt-4 text-sm leading-7">
+            <p className="portfolio-copy mt-4 type-body ">
               {creatorInfo.focusRoom.problem}
             </p>
           </PortfolioReveal>
@@ -160,24 +160,24 @@ export function AboutPortfolio() {
                   key={feature}
                   className="portfolio-feature rounded-2xl border p-5 transition duration-200"
                 >
-                  <span className="portfolio-feature-index text-xs font-semibold tabular-nums">
+                  <span className="portfolio-feature-index type-caption  tabular-nums">
                     0{index + 1}
                   </span>
-                  <h3 className="mt-5 text-sm font-medium leading-6">
+                  <h3 className="mt-5 type-body  ">
                     {feature}
                   </h3>
                 </article>
               ))}
             </div>
             <div className="mt-6">
-              <p className="portfolio-muted text-xs font-semibold uppercase tracking-[0.15em]">
+              <p className="portfolio-muted type-caption  type-eyebrow ">
                 Built with
               </p>
               <ul className="mt-3 flex flex-wrap gap-2">
                 {creatorInfo.focusRoom.technologies.map((technology) => (
                   <li
                     key={technology}
-                    className="portfolio-tech rounded-full border px-3 py-1.5 text-xs"
+                    className="portfolio-tech rounded-full border px-3 py-1.5 type-caption"
                   >
                     {technology}
                   </li>
@@ -195,17 +195,17 @@ export function AboutPortfolio() {
           >
             <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="portfolio-kicker text-xs font-semibold uppercase tracking-[0.17em]">
+                <p className="portfolio-kicker type-caption  type-eyebrow ">
                   03 / My work
                 </p>
                 <h2
                   id="work-title"
-                  className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl"
+                  className="mt-3 type-display   type-display"
                 >
-                  Selected project
+                  Selected <em className="accent-italic">project</em>
                 </h2>
               </div>
-              <p className="portfolio-muted max-w-sm text-sm leading-6">
+              <p className="portfolio-muted max-w-sm type-body ">
                 One project for now, with room for what I build next.
               </p>
             </div>
@@ -217,39 +217,39 @@ export function AboutPortfolio() {
                   className="portfolio-project group rounded-[1.75rem] border p-6 transition duration-300 focus-visible:outline-2 focus-visible:outline-offset-4 sm:p-8"
                 >
                   <div className="flex items-start justify-between gap-4">
-                    <span className="portfolio-kicker text-[11px] font-semibold uppercase tracking-[0.15em]">
+                    <span className="portfolio-kicker type-caption  type-eyebrow ">
                       {project.kind}
                     </span>
                     <span
                       aria-hidden="true"
-                      className="portfolio-project-arrow grid h-10 w-10 shrink-0 place-items-center rounded-full border text-lg transition duration-200"
+                      className="portfolio-project-arrow grid h-10 w-10 shrink-0 place-items-center rounded-full border type-subheading transition duration-200"
                     >
                       ↗
                     </span>
                   </div>
-                  <h3 className="mt-12 text-2xl font-semibold tracking-tight">
+                  <h3 className="mt-12 type-heading  ">
                     {project.name}
                   </h3>
-                  <p className="portfolio-muted mt-3 max-w-lg text-sm leading-7">
+                  <p className="portfolio-muted mt-3 max-w-lg type-body ">
                     {project.description}
                   </p>
                   <ul className="mt-6 flex flex-wrap gap-2">
                     {project.technologies.map((technology) => (
                       <li
                         key={technology}
-                        className="portfolio-tech rounded-full border px-3 py-1.5 text-[11px]"
+                        className="portfolio-tech rounded-full border px-3 py-1.5 type-caption"
                       >
                         {technology}
                       </li>
                     ))}
                   </ul>
-                  <span className="portfolio-project-cta mt-7 inline-flex items-center gap-2 text-sm font-semibold">
+                  <span className="portfolio-project-cta mt-7 inline-flex items-center gap-2 type-body ">
                     Explore FocusRoom <span aria-hidden="true">→</span>
                   </span>
                 </Link>
               ))}
               <div className="portfolio-next-project flex min-h-56 items-center justify-center rounded-[1.75rem] border border-dashed p-6 text-center md:p-8">
-                <p className="portfolio-muted max-w-xs text-sm leading-6">
+                <p className="portfolio-muted max-w-xs type-body ">
                   The next project will find its place here when it’s ready.
                 </p>
               </div>
@@ -266,16 +266,16 @@ export function AboutPortfolio() {
             <div className="portfolio-connect-glow pointer-events-none absolute -right-20 -top-32 h-72 w-72 rounded-full blur-3xl" />
             <div className="relative grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-end">
               <div>
-                <p className="portfolio-kicker text-xs font-semibold uppercase tracking-[0.17em]">
+                <p className="portfolio-kicker type-caption  type-eyebrow ">
                   04 / Connect
                 </p>
                 <h2
                   id="connect-title"
-                  className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl"
+                  className="mt-4 type-display   type-display"
                 >
-                  Let’s stay in touch.
+                  Let’s stay in <em className="accent-italic">touch</em>.
                 </h2>
-                <p className="portfolio-muted mt-4 max-w-md text-sm leading-7">
+                <p className="portfolio-muted mt-4 max-w-md type-body ">
                   Find me on GitHub or connect with me on LinkedIn.
                 </p>
               </div>

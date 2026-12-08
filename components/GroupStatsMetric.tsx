@@ -7,8 +7,8 @@ export function GroupStatsMetric({
 }) {
   return (
     <div className="rounded-xl border border-white/8 bg-white/5 px-3 py-3">
-      <p className="text-[11px] text-slate-400">{label}</p>
-      <p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">
+      <p className="type-caption text-slate-400">{label}</p>
+      <p className="mt-1 type-body  tabular-nums text-slate-100">
         {value}
       </p>
     </div>

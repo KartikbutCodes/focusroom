@@ -48,12 +48,12 @@ export function InstallAppButton() {
         <button
           type="button"
           onClick={() => void install()}
-          className="rounded-full border border-indigo-200/20 bg-indigo-300/10 px-3 py-1.5 font-medium text-indigo-100 transition-colors hover:bg-indigo-300/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-200"
+          className="rounded-full border border-indigo-200/20 bg-indigo-300/10 px-3 py-1.5  text-indigo-100 transition-colors hover:bg-indigo-300/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-200"
         >
           Install app
         </button>
       )}
-      {message && <span role="status" className="text-[10px] text-slate-400">{message}</span>}
+      {message && <span role="status" className="type-caption text-slate-400">{message}</span>}
     </span>
   );
 }

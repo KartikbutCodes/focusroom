@@ -15,8 +15,8 @@ export function WeeklyActivityChart({ days }: WeeklyActivityChartProps) {
       className="rounded-2xl border border-white/12 bg-slate-950/50 p-5 backdrop-blur-xl"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-white">Last 7 days</h2>
-        <span className="text-xs text-slate-400">Local time</span>
+        <h2 className="type-body  text-white">Last 7 days</h2>
+        <span className="type-caption text-slate-400">Local time</span>
       </div>
 
       <div className="mt-5 grid grid-cols-7 items-end gap-2 sm:gap-3">
@@ -36,7 +36,7 @@ export function WeeklyActivityChart({ days }: WeeklyActivityChartProps) {
               className="flex flex-col items-center gap-2"
               title={`${day.dateLabel}: ${formatFocusDuration(day.totalMs)}`}
             >
-              <span className="h-4 font-mono text-[10px] text-slate-300 tabular-nums">
+              <span className="h-4  type-caption text-slate-300 tabular-nums">
                 {hasActivity ? formatFocusDuration(day.totalMs) : "—"}
               </span>
 
@@ -54,13 +54,13 @@ export function WeeklyActivityChart({ days }: WeeklyActivityChartProps) {
 
               <div className="text-center">
                 <p
-                  className={`text-[11px] font-medium ${
+                  className={`type-caption  ${
                     day.isToday ? "text-indigo-200" : "text-slate-300"
                   }`}
                 >
                   {day.weekdayLabel}
                 </p>
-                <p className="text-[10px] text-slate-400">{day.dateLabel}</p>
+                <p className="type-caption text-slate-400">{day.dateLabel}</p>
               </div>
             </div>
           );

@@ -154,7 +154,7 @@ export function NotesEditor({ subjectId, subjectName, subjectColor }: Props) {
             style={swatchStyle}
             aria-hidden="true"
           />
-          <span className="truncate text-xs font-medium text-slate-300">
+          <span className="truncate type-caption  text-slate-300">
             {subjectName}
           </span>
         </div>
@@ -162,7 +162,7 @@ export function NotesEditor({ subjectId, subjectName, subjectColor }: Props) {
         <div className="flex items-center gap-2">
           {/* Saved indicator */}
           <span
-            className={`text-[11px] text-emerald-400 transition-opacity duration-300 ${
+            className={`type-caption text-emerald-400 transition-opacity duration-300 ${
               savedFlash ? "opacity-100" : "opacity-0"
             }`}
             aria-live="polite"
@@ -175,7 +175,7 @@ export function NotesEditor({ subjectId, subjectName, subjectColor }: Props) {
           <div
             role="group"
             aria-label="Editor mode"
-            className="flex rounded-full border border-white/10 bg-white/5 p-0.5 text-[11px]"
+            className="flex rounded-full border border-white/10 bg-white/5 p-0.5 type-caption"
           >
             <button
               type="button"
@@ -206,7 +206,7 @@ export function NotesEditor({ subjectId, subjectName, subjectColor }: Props) {
         </div>
       </div>
 
-      <p className="text-[10px] leading-relaxed text-slate-400">
+      <p className="type-caption  text-slate-400">
         Make break flashcards with one per line: <code className="text-indigo-200">term :: definition</code>
       </p>
 
@@ -214,7 +214,7 @@ export function NotesEditor({ subjectId, subjectName, subjectColor }: Props) {
       {storageError && (
         <div
           role="alert"
-          className="rounded-lg border border-red-500/40 bg-red-900/30 px-3 py-2 text-xs text-red-300"
+          className="rounded-lg border border-red-500/40 bg-red-900/30 px-3 py-2 type-caption text-red-300"
         >
           ⚠ {storageError}
         </div>
@@ -223,7 +223,7 @@ export function NotesEditor({ subjectId, subjectName, subjectColor }: Props) {
       {/* Editor / Preview area */}
       {mode === "edit" ? (
         <textarea
-          className="flex-1 resize-none rounded-xl border border-white/10 bg-slate-900/60 p-3 font-mono text-sm leading-relaxed text-slate-100 placeholder-slate-500 outline-none focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/40"
+          className="flex-1 resize-none rounded-xl border border-white/10 bg-slate-900/60 p-3  type-body  text-slate-100 placeholder-slate-500 outline-none focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/40"
           placeholder={`Notes for ${subjectName}…\n\nSupports **bold**, *italic*, # headings, lists, \`code\`, and [links](https://...)`}
           value={draft}
           onChange={handleChange}
@@ -233,7 +233,7 @@ export function NotesEditor({ subjectId, subjectName, subjectColor }: Props) {
         />
       ) : (
         <div
-          className={`prose-notes flex-1 overflow-y-auto rounded-xl border border-white/10 bg-slate-900/60 p-4 text-sm leading-relaxed text-slate-100 ${
+          className={`prose-notes flex-1 overflow-y-auto rounded-xl border border-white/10 bg-slate-900/60 p-4 type-body  text-slate-100 ${
             !draft.trim() ? "flex items-center justify-center" : ""
           }`}
         >

@@ -69,14 +69,14 @@ export function PresetSelector({
               type="button"
               onClick={() => onSelectPreset(id)}
               aria-pressed={active}
-              className={`relative min-h-11 rounded-none px-2 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none sm:text-sm ${
+              className={`relative min-h-11 rounded-none px-2 py-2 type-caption  transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none type-body ${
                 active
                   ? "text-emerald-100 after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-emerald-300"
                   : "text-slate-400 hover:text-white"
               }`}
             >
               <span>{preset.label}</span>
-              <span className="ml-1.5 font-mono text-[11px] text-slate-300/80">
+              <span className="ml-1.5  type-caption text-slate-300/80">
                 {subtitle}
               </span>
             </button>
@@ -85,7 +85,7 @@ export function PresetSelector({
       </div>
 
       {isCustom && (
-        <div className="flex flex-wrap items-center justify-center gap-3 border-t border-white/10 px-2 py-3 text-xs text-slate-200">
+        <div className="flex flex-wrap items-center justify-center gap-3 border-t border-white/10 px-2 py-3 type-caption text-slate-200">
           <label className="flex items-center gap-2">
             <span className="text-slate-300">Focus (min)</span>
             <input
@@ -97,7 +97,7 @@ export function PresetSelector({
                 handleNumericChange(e.target.value, "focusMinutes", 180)
               }
               onBlur={() => handleNumericBlur("focusMinutes")}
-              className="w-16 rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-center font-mono text-white outline-none focus:border-indigo-300/60"
+              className="w-16 rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-center  text-white outline-none focus:border-indigo-300/60"
             />
           </label>
           <span className="text-white/25" aria-hidden="true">
@@ -114,11 +114,11 @@ export function PresetSelector({
                 handleNumericChange(e.target.value, "breakMinutes", 60)
               }
               onBlur={() => handleNumericBlur("breakMinutes")}
-              className="w-16 rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-center font-mono text-white outline-none focus:border-indigo-300/60"
+              className="w-16 rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-center  text-white outline-none focus:border-indigo-300/60"
             />
           </label>
           {status !== "idle" && (
-            <span className="text-[11px] text-slate-400">
+            <span className="type-caption text-slate-400">
               Applies on next phase or reset
             </span>
           )}

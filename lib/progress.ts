@@ -23,15 +23,15 @@ export interface ProgressBadge {
 const HOUR_MS = 60 * 60 * 1_000;
 
 const BADGE_DEFINITIONS: Omit<ProgressBadge, "current" | "earned">[] = [
-  { id: "first-session", title: "Showing Up", description: "Complete a focus session to earn this badge.", target: 1 },
-  { id: "streak-3", title: "3-Day Streak", description: "Complete a session on 3 consecutive local days.", target: 3 },
-  { id: "streak-7", title: "7-Day Streak", description: "Complete a session on 7 consecutive local days.", target: 7 },
-  { id: "streak-30", title: "30-Day Streak", description: "Complete a session on 30 consecutive local days.", target: 30 },
-  { id: "hours-10", title: "10 Focus Hours", description: "Record 10 total hours of focused time.", target: 10 },
-  { id: "hours-50", title: "50 Focus Hours", description: "Record 50 total hours of focused time.", target: 50 },
-  { id: "night-owl", title: "Night Owl", description: "Start 10 sessions after 10 pm local time.", target: 10 },
-  { id: "early-bird", title: "Early Bird", description: "Start 10 sessions before 7 am local time.", target: 10 },
-  { id: "steady-focus", title: "Steady Focus", description: "Score 90% or higher in 5 sessions.", target: 5 },
+  { id: "first-session", title: "Showing up", description: "Complete a focus session to earn this badge.", target: 1 },
+  { id: "streak-3", title: "3-day streak", description: "Complete a session on 3 consecutive local days.", target: 3 },
+  { id: "streak-7", title: "7-day streak", description: "Complete a session on 7 consecutive local days.", target: 7 },
+  { id: "streak-30", title: "30-day streak", description: "Complete a session on 30 consecutive local days.", target: 30 },
+  { id: "hours-10", title: "10 focus hours", description: "Record 10 total hours of focused time.", target: 10 },
+  { id: "hours-50", title: "50 focus hours", description: "Record 50 total hours of focused time.", target: 50 },
+  { id: "night-owl", title: "Night owl", description: "Start 10 sessions after 10 pm local time.", target: 10 },
+  { id: "early-bird", title: "Early bird", description: "Start 10 sessions before 7 am local time.", target: 10 },
+  { id: "steady-focus", title: "Steady focus", description: "Score 90% or higher in 5 sessions.", target: 5 },
 ];
 
 function localDayKey(timestamp: number): string {

@@ -11,7 +11,8 @@ interface Raindrop {
 }
 
 const FRAME_INTERVAL_MS = 1000 / 30;
-const DROP_COUNT = 72;
+const DESKTOP_DROP_COUNT = 60;
+const MOBILE_DROP_COUNT = 25;
 
 export function RainyWindowCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -29,6 +30,7 @@ export function RainyWindowCanvas() {
     let lastFrameAt = 0;
     let animationFrame = 0;
     let drops: Raindrop[] = [];
+    const mobileViewport = window.matchMedia("(max-width: 700px)");
 
     function resize() {
       const bounds = activeCanvas.getBoundingClientRect();
@@ -38,7 +40,10 @@ export function RainyWindowCanvas() {
       activeCanvas.width = Math.round(width * pixelRatio);
       activeCanvas.height = Math.round(height * pixelRatio);
       drawingContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-      drops = Array.from({ length: DROP_COUNT }, () => ({
+      const dropCount = mobileViewport.matches
+        ? MOBILE_DROP_COUNT
+        : DESKTOP_DROP_COUNT;
+      drops = Array.from({ length: dropCount }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
         length: 10 + Math.random() * 22,
@@ -54,7 +59,7 @@ export function RainyWindowCanvas() {
         drawingContext.beginPath();
         drawingContext.moveTo(drop.x, drop.y);
         drawingContext.lineTo(drop.x - 3, drop.y + drop.length);
-        drawingContext.strokeStyle = `rgba(167, 243, 208, ${drop.opacity})`;
+        drawingContext.strokeStyle = `rgba(186, 218, 238, ${drop.opacity})`;
         drawingContext.lineWidth = 1;
         drawingContext.stroke();
       }
@@ -86,7 +91,7 @@ export function RainyWindowCanvas() {
           drawingContext.beginPath();
           drawingContext.moveTo(drop.x, drop.y);
           drawingContext.lineTo(drop.x - 3, drop.y + drop.length);
-          drawingContext.strokeStyle = `rgba(167, 243, 208, ${drop.opacity})`;
+          drawingContext.strokeStyle = `rgba(186, 218, 238, ${drop.opacity})`;
           drawingContext.lineWidth = 1;
           drawingContext.stroke();
         }
@@ -129,12 +134,14 @@ export function RainyWindowCanvas() {
     observer.observe(activeCanvas);
     resize();
     reducedMotion.addEventListener("change", syncMotionPreference);
+    mobileViewport.addEventListener("change", resize);
     document.addEventListener("visibilitychange", syncVisibility);
     startAnimation();
 
     return () => {
       observer.disconnect();
       reducedMotion.removeEventListener("change", syncMotionPreference);
+      mobileViewport.removeEventListener("change", resize);
       document.removeEventListener("visibilitychange", syncVisibility);
       if (animationFrame !== 0) window.cancelAnimationFrame(animationFrame);
     };

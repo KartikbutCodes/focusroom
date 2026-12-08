@@ -28,7 +28,7 @@ export const TIMER_PRESETS: Record<TimerPresetId, TimerPreset> = {
   },
   "deep-work": {
     id: "deep-work",
-    label: "Deep Work",
+    label: "Deep work",
     focusMinutes: 50,
     breakMinutes: 10,
   },

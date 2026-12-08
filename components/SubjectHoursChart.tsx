@@ -15,8 +15,8 @@ export function SubjectHoursChart({ items }: SubjectHoursChartProps) {
       className="rounded-2xl border border-white/12 bg-slate-950/50 p-5 backdrop-blur-xl"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-white">Time by subject</h2>
-        <span className="text-xs text-slate-400">
+        <h2 className="type-body  text-white">Time by subject</h2>
+        <span className="type-caption text-slate-400">
           {items.length} {items.length === 1 ? "subject" : "subjects"}
         </span>
       </div>
@@ -28,7 +28,7 @@ export function SubjectHoursChart({ items }: SubjectHoursChartProps) {
 
           return (
             <div key={item.key} className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center justify-between gap-3 type-caption">
                 <div className="flex min-w-0 items-center gap-2">
                   <span
                     aria-hidden="true"
@@ -36,23 +36,23 @@ export function SubjectHoursChart({ items }: SubjectHoursChartProps) {
                     style={{ backgroundColor: item.color }}
                   />
                   <span
-                    className={`truncate font-medium ${
+                    className={`truncate  ${
                       item.isDeleted ? "italic text-slate-300" : "text-white"
                     }`}
                   >
                     {item.name}
                   </span>
-                  <span className="shrink-0 text-[11px] text-slate-400">
+                  <span className="shrink-0 type-caption text-slate-400">
                     ({item.sessionCount})
                   </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
-                  <span className="text-[11px] text-slate-400">
+                  <span className="type-caption text-slate-400">
                     {item.averageFocusScore === null
                       ? "No score"
                       : `Avg ${item.averageFocusScore}% focus`}
                   </span>
-                  <span className="font-mono text-xs text-slate-200 tabular-nums">
+                  <span className=" type-caption text-slate-200 tabular-nums">
                     {formatHoursLabel(item.totalMs)}
                   </span>
                 </div>

@@ -77,7 +77,7 @@ export function SubjectSelector({
       className="w-full max-w-md px-1 py-1"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] font-semibold tracking-[0.18em] text-slate-400 uppercase">
+        <span className="type-caption   text-slate-400 type-eyebrow">
           {isLocked ? "Session subject" : "Subject"}
         </span>
         <div className="flex items-center gap-2">
@@ -89,7 +89,7 @@ export function SubjectSelector({
                 setIsAdding(false);
                 setEditingId(null);
               }}
-              className="text-xs text-slate-300/80 transition-colors hover:text-white"
+              className="type-caption text-slate-300/80 transition-colors hover:text-white"
             >
               {isManaging ? "Done" : "Manage"}
             </button>
@@ -100,7 +100,7 @@ export function SubjectSelector({
               setIsAdding((prev) => !prev);
               setIsManaging(false);
             }}
-            className="min-h-9 rounded-full px-3 py-1 text-xs font-medium text-emerald-100 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
+            className="min-h-9 rounded-full px-3 py-1 type-caption  text-emerald-100 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
           >
             {isAdding ? "Close" : "+ New"}
           </button>
@@ -111,7 +111,7 @@ export function SubjectSelector({
       {!isManaging && (
         <div className="mt-2 flex flex-wrap items-center gap-1">
           {subjects.length === 0 && !isAdding && (
-            <p className="text-xs text-slate-300/80">
+            <p className="type-caption text-slate-300/80">
               Create a subject to tag and track your focus sessions.
             </p>
           )}
@@ -125,7 +125,7 @@ export function SubjectSelector({
                 disabled={isLocked}
                 aria-pressed={active}
                 onClick={() => onSelectSubject(subject.id)}
-                className={`inline-flex min-h-9 items-center gap-2 rounded-full border border-transparent px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none disabled:cursor-not-allowed ${
+                className={`inline-flex min-h-9 items-center gap-2 rounded-full border border-transparent px-3 py-1.5 type-caption  transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none disabled:cursor-not-allowed ${
                   active
                     ? "bg-white/[0.08] text-white"
                     : "bg-transparent text-slate-400 hover:bg-white/[0.04] hover:text-slate-100 disabled:opacity-45"
@@ -156,7 +156,7 @@ export function SubjectSelector({
             placeholder="Subject name (e.g., Linear Algebra)"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            className="w-full rounded-lg border border-white/15 bg-slate-950/60 px-3 py-1.5 text-xs text-white placeholder:text-slate-400 outline-none focus:border-indigo-300/60"
+            className="w-full rounded-lg border border-white/15 bg-slate-950/60 px-3 py-1.5 type-caption text-white placeholder:text-slate-400 outline-none focus:border-indigo-300/60"
           />
           <div className="flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Subject color">
@@ -178,7 +178,7 @@ export function SubjectSelector({
             </div>
             <button
               type="submit"
-              className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-slate-950 transition-colors hover:bg-slate-100"
+              className="shrink-0 rounded-lg bg-white px-3 py-1.5 type-caption  text-slate-950 transition-colors hover:bg-slate-100"
             >
               Add
             </button>
@@ -204,7 +204,7 @@ export function SubjectSelector({
                       maxLength={40}
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      className="w-full rounded-lg border border-white/15 bg-slate-950/60 px-2.5 py-1 text-xs text-white outline-none focus:border-indigo-300/60"
+                      className="w-full rounded-lg border border-white/15 bg-slate-950/60 px-2.5 py-1 type-caption text-white outline-none focus:border-indigo-300/60"
                     />
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -228,13 +228,13 @@ export function SubjectSelector({
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="text-xs text-slate-400 hover:text-white"
+                          className="type-caption text-slate-400 hover:text-white"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
-                          className="rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-slate-950 hover:bg-slate-100"
+                          className="rounded-lg bg-white px-2.5 py-1 type-caption  text-slate-950 hover:bg-slate-100"
                         >
                           Save
                         </button>
@@ -249,7 +249,7 @@ export function SubjectSelector({
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: subject.color }}
                       />
-                      <span className="truncate text-xs font-medium text-white">
+                      <span className="truncate type-caption  text-white">
                         {subject.name}
                       </span>
                     </div>
@@ -257,14 +257,14 @@ export function SubjectSelector({
                       <button
                         type="button"
                         onClick={() => startEditing(subject)}
-                        className="text-xs text-slate-300 hover:text-white"
+                        className="type-caption text-slate-300 hover:text-white"
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => onDeleteSubject(subject.id)}
-                        className="text-xs text-rose-300/85 hover:text-rose-200"
+                        className="type-caption text-rose-300/85 hover:text-rose-200"
                       >
                         Delete
                       </button>

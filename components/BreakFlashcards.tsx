@@ -45,8 +45,8 @@ export function BreakFlashcards({ subjectId, subjectName, breakStartedAt }: Brea
       className="w-full max-w-md rounded-2xl border border-emerald-200/15 bg-slate-950/55 p-4 backdrop-blur-xl"
     >
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="text-xs font-semibold tracking-wide text-emerald-100">A few cards for your break</h2>
-        <span className="text-[10px] text-slate-400">Tap to flip</span>
+        <h2 className="type-caption   text-emerald-100">A few cards for your break</h2>
+        <span className="type-caption text-slate-400">Tap to flip</span>
       </div>
       <div className="grid gap-2">
         {breakCards.map((card, index) => {
@@ -60,10 +60,10 @@ export function BreakFlashcards({ subjectId, subjectName, breakStartedAt }: Brea
               onClick={() => setFlipped((current) => ({ ...current, [index]: !current[index] }))}
               className="min-h-16 rounded-xl border border-white/10 bg-white/[0.045] px-4 py-3 text-left transition-colors hover:border-emerald-200/30 hover:bg-emerald-300/[0.07] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200"
             >
-              <span className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-emerald-200/65">
+              <span className="mb-1 block type-caption  type-eyebrow  text-emerald-200/65">
                 {isFlipped ? "Definition" : "Term"}
               </span>
-              <span className="block text-sm leading-relaxed text-slate-100">
+              <span className="block type-body  text-slate-100">
                 {isFlipped ? card.definition : card.term}
               </span>
             </button>

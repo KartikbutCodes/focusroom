@@ -49,12 +49,12 @@ export function NotificationSettings() {
   }
 
   return (
-    <div className="mt-3 flex min-h-7 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[10px] text-slate-400">
+    <div className="mt-3 flex min-h-7 flex-wrap items-center justify-center gap-x-2 gap-y-1 type-caption text-slate-400">
       {permission === "default" ? (
         <button
           type="button"
           onClick={() => void enableNotifications()}
-          className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-medium text-slate-200 transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-200"
+          className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5  text-slate-200 transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-200"
         >
           Enable notifications
         </button>

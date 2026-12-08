@@ -53,14 +53,14 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
         }}
       >
         <div className="flex items-center justify-between gap-4">
-          <h2 id="shortcuts-title" className="text-sm font-semibold text-white">
+          <h2 id="shortcuts-title" className="type-body  text-white">
             Keyboard shortcuts
           </h2>
           <button
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            className="rounded-full border border-white/15 px-3 py-1 text-xs text-slate-200 hover:bg-white/10"
+            className="rounded-full border border-white/15 px-3 py-1 type-caption text-slate-200 hover:bg-white/10"
           >
             Close
           </button>
@@ -68,16 +68,16 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
         <dl className="mt-4 flex flex-col gap-2">
           {SHORTCUTS.map(([key, action]) => (
             <div key={key} className="flex items-center justify-between gap-4">
-              <dt className="text-xs text-slate-300">{action}</dt>
+              <dt className="type-caption text-slate-300">{action}</dt>
               <dd>
-                <kbd className="rounded-md border border-white/15 bg-white/5 px-2 py-1 font-mono text-[11px] text-emerald-100">
+                <kbd className="rounded-md border border-white/15 bg-white/5 px-2 py-1  type-caption text-emerald-100">
                   {key}
                 </kbd>
               </dd>
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-[11px] leading-relaxed text-slate-400">
+        <p className="mt-4 type-caption  text-slate-400">
           Shortcuts pause while you type in a field or edit notes.
         </p>
       </section>

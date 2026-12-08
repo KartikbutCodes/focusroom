@@ -39,7 +39,7 @@ export function DailyGoalRing({
   return (
     <section
       aria-label="Daily focus goal"
-      className={`flex items-center gap-3 text-xs text-slate-200 ${
+      className={`flex items-center gap-3 type-caption text-slate-200 ${
         variant === "inline"
           ? "px-1 py-2"
           : "rounded-2xl border border-white/10 bg-slate-950/45 px-3 py-2.5 backdrop-blur-md"
@@ -67,19 +67,19 @@ export function DailyGoalRing({
             strokeDashoffset={CIRCUMFERENCE * (1 - progress.progress)}
           />
         </svg>
-        <span className="absolute inset-0 flex items-center justify-center font-mono text-[11px] font-semibold text-white tabular-nums">
+        <span className="absolute inset-0 flex items-center justify-center  type-caption  text-white tabular-nums">
           {percentage}%
         </span>
       </div>
       <div className="min-w-0">
-        <p className="font-medium text-white">Daily focus goal</p>
-        <p className="mt-0.5 text-[11px] text-slate-300">
+        <p className=" text-white">Daily focus goal</p>
+        <p className="mt-0.5 type-caption text-slate-300">
           {progress.reached
             ? "Goal reached — lovely work."
             : `${formatFocusDuration(progress.focusedMs)} of ${formatFocusDuration(progress.goalMs)}`}
         </p>
         {onGoalChange ? (
-          <label className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+          <label className="mt-1 inline-flex items-center gap-1.5 type-caption text-slate-300">
             Target
             <input
               aria-label="Daily focus goal in minutes"
@@ -93,12 +93,12 @@ export function DailyGoalRing({
               onKeyDown={(event) => {
                 if (event.key === "Enter") event.currentTarget.blur();
               }}
-              className="w-16 rounded-md border border-white/15 bg-white/8 px-1.5 py-0.5 text-center font-mono text-white outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+              className="w-16 rounded-md border border-white/15 bg-white/8 px-1.5 py-0.5 text-center  text-white outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
             />
             min
           </label>
         ) : (
-          <p className="mt-1 text-[11px] text-slate-400">
+          <p className="mt-1 type-caption text-slate-400">
             {progress.remainingMs > 0
               ? `${formatFocusDuration(progress.remainingMs)} to go`
               : "Keep the rhythm going"}

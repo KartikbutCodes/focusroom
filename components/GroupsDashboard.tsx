@@ -274,38 +274,38 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
         palette={computeSkyPalette(0.35)}
         theme={studyTheme.theme}
       />
-      <main className="app-page-main relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
+      <main data-study-theme={studyTheme.theme} className="app-page-main relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
         <header className="mx-auto flex max-w-5xl items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
             <BrandLogo className="h-auto w-10 shrink-0" />
-            <h1 className="text-lg font-semibold text-white">Focusroom</h1>
+            <span className="type-nav-link text-white">Focusroom</span>
           </Link>
           <nav className="flex items-center gap-2">
-            <Link href="/" className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs text-slate-100">Timer</Link>
+            <Link href="/" className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 type-caption text-slate-100">Timer</Link>
             <AccountMenu />
           </nav>
         </header>
 
         <div className="mx-auto mt-8 max-w-5xl">
-          <h2 className="app-page-title text-2xl font-semibold">Study groups</h2>
+          <h1 className="app-page-title type-display">Study <em className="accent-italic">groups</em></h1>
           {loading ? (
-            <p role="status" className="mt-6 text-sm text-slate-300">Checking account…</p>
+            <p role="status" className="mt-6 type-body text-slate-300">Checking account…</p>
           ) : !configured ? (
-            <p className="mt-6 rounded-2xl border border-amber-200/15 bg-slate-950/60 p-5 text-sm text-amber-100">
+            <p className="mt-6 rounded-2xl border border-amber-200/15 bg-slate-950/60 p-5 type-body text-amber-100">
               Groups need Supabase configuration. Your solo timer is unaffected.
             </p>
           ) : !user ? (
             <div className="mt-6 rounded-2xl border border-white/12 bg-slate-950/60 p-6">
-              <p className="text-sm text-slate-200">Log in or create an account to create or join a study group.</p>
-              <p className="mt-2 text-xs text-slate-400">You can keep using the timer in solo mode.</p>
+              <p className="type-body text-slate-200">Log in or create an account to create or join a study group.</p>
+              <p className="mt-2 type-caption text-slate-400">You can keep using the timer in solo mode.</p>
             </div>
           ) : (
             <div className="mt-6 grid gap-5 lg:grid-cols-[260px_1fr]">
               <aside className="space-y-3">
                 <div className="rounded-2xl border border-white/12 bg-slate-950/60 p-4 backdrop-blur-md">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Your groups</h3>
+                  <p className="type-eyebrow text-slate-400">Your groups</p>
                   {groups.length === 0 ? (
-                    <p className="mt-3 text-sm text-slate-300">No groups yet.</p>
+                    <p className="mt-3 type-body text-slate-300">No groups yet.</p>
                   ) : (
                     <div className="mt-3 space-y-2">
                       {groups.map((group) => (
@@ -313,7 +313,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                           key={group.id}
                           href={`/groups/${group.id}`}
                           onClick={() => setActiveGroupId(group.id)}
-                          className={`block rounded-xl px-3 py-2 text-sm transition ${
+                          className={`block rounded-xl px-3 py-2 type-body transition ${
                             selected?.id === group.id
                               ? "bg-indigo-400/20 text-indigo-100"
                               : "text-slate-200 hover:bg-white/8"
@@ -333,11 +333,11 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                     }}
                     className="rounded-2xl border border-white/12 bg-slate-950/60 p-4 backdrop-blur-md"
                   >
-                    <label className="block text-xs text-slate-300">
+                    <label className="block type-caption text-slate-300">
                       Create a group (2–40 characters)
-                      <input value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={40} placeholder="Study room" className="mt-2 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white" />
+                      <input value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={40} placeholder="Study room" className="mt-2 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 type-body text-white" />
                     </label>
-                    <button disabled={busy} className="mt-3 w-full rounded-lg bg-indigo-400/20 px-3 py-2 text-xs font-medium text-indigo-100 disabled:opacity-50">Create</button>
+                    <button disabled={busy} className="mt-3 w-full rounded-lg bg-indigo-400/20 px-3 py-2 type-caption  text-indigo-100 disabled:opacity-50">Create</button>
                   </form>
                 )}
                 <form
@@ -347,44 +347,44 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                   }}
                   className="rounded-2xl border border-white/12 bg-slate-950/60 p-4 backdrop-blur-md"
                 >
-                  <label className="block text-xs text-slate-300">
+                  <label className="block type-caption text-slate-300">
                     Join with code
-                    <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Invite code" className="mt-2 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm uppercase text-white" />
+                    <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Invite code" className="mt-2 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 type-body code-input-uppercase text-white" />
                   </label>
-                  <button disabled={busy} className="mt-3 w-full rounded-lg border border-white/12 px-3 py-2 text-xs text-slate-100 disabled:opacity-50">Join</button>
+                  <button disabled={busy} className="mt-3 w-full rounded-lg border border-white/12 px-3 py-2 type-caption text-slate-100 disabled:opacity-50">Join</button>
                 </form>
               </aside>
 
               <section className="min-h-72 rounded-2xl border border-white/12 bg-slate-950/60 p-5 backdrop-blur-md sm:p-6">
                 {!selected ? (
                   <div>
-                    <h3 className="text-lg font-semibold text-white">Select or create a group</h3>
-                    <p className="mt-2 text-sm text-slate-300">Create a private study room or join a friend&apos;s room with an invite code.</p>
+                    <h3 className="type-subheading  text-white">Select or create a group</h3>
+                    <p className="mt-2 type-body text-slate-300">Create a private study room or join a friend&apos;s room with an invite code.</p>
                   </div>
                 ) : (
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
-                        <h3 className="text-xl font-semibold text-white">{selected.name}</h3>
+                        <h3 className="type-heading  text-white">{selected.name}</h3>
                         <Link
                           href={`/groups/${selected.id}/stats`}
-                          className="mt-2 inline-flex rounded-lg border border-white/12 px-3 py-1.5 text-xs text-slate-200 transition hover:bg-white/8"
+                          className="mt-2 inline-flex rounded-lg border border-white/12 px-3 py-1.5 type-caption text-slate-200 transition hover:bg-white/8"
                         >
                           Group stats
                         </Link>
-                        <button type="button" onClick={() => void copyInviteCode()} className="mt-2 rounded-lg border border-white/12 px-3 py-1.5 text-xs text-slate-200">
+                        <button type="button" onClick={() => void copyInviteCode()} className="mt-2 rounded-lg border border-white/12 px-3 py-1.5 type-caption text-slate-200">
                           Invite: <strong>{selected.invite_code}</strong> · Copy
                         </button>
-                        {copyMessage && <p role="status" className="mt-2 text-xs text-emerald-200">{copyMessage}</p>}
+                        {copyMessage && <p role="status" className="mt-2 type-caption text-emerald-200">{copyMessage}</p>}
                       </div>
-                      <button type="button" disabled={busy} onClick={() => void handleLeave()} className="rounded-lg border border-rose-200/20 px-3 py-1.5 text-xs text-rose-200 disabled:opacity-50">
+                      <button type="button" disabled={busy} onClick={() => void handleLeave()} className="rounded-lg border border-rose-200/20 px-3 py-1.5 type-caption text-rose-200 disabled:opacity-50">
                         Leave group
                       </button>
                     </div>
                     <div className="mt-6">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Members</h4>
-                        <p role="status" className="text-xs text-slate-400">
+                        <p className="type-eyebrow text-slate-400">Members</p>
+                        <p role="status" className="type-caption text-slate-400">
                           {connection === "connected"
                             ? "Live presence connected"
                             : connection === "connecting"
@@ -395,9 +395,9 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                         </p>
                       </div>
                       {presenceError && (
-                        <p className="mt-2 text-xs text-amber-200">{presenceError}</p>
+                        <p className="mt-2 type-caption text-amber-200">{presenceError}</p>
                       )}
-                      <label className="mt-4 flex items-start gap-2.5 rounded-xl border border-white/8 bg-white/5 px-3 py-2.5 text-xs text-slate-300">
+                      <label className="mt-4 flex items-start gap-2.5 rounded-xl border border-white/8 bg-white/5 px-3 py-2.5 type-caption text-slate-300">
                         <input
                           type="checkbox"
                           checked={shareSubject}
@@ -407,7 +407,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                           className="mt-0.5 accent-indigo-300"
                         />
                         <span>
-                          <span className="block font-medium text-slate-200">
+                          <span className="block  text-slate-200">
                             Share subject name with my group
                           </span>
                           <span className="mt-1 block text-slate-400">
@@ -416,7 +416,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                         </span>
                       </label>
                       {!selectedSubject && (
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/20 bg-amber-300/10 px-3 py-2 text-xs text-amber-100">
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/20 bg-amber-300/10 px-3 py-2 type-caption text-amber-100">
                           {subjects.length > 0 ? (
                             <>
                               <span>Pick a subject before joining a session:</span>
@@ -429,7 +429,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                                     setError(null);
                                   }
                                 }}
-                                className="rounded-lg border border-white/15 bg-slate-950/70 px-2.5 py-1 text-xs text-white"
+                                className="rounded-lg border border-white/15 bg-slate-950/70 px-2.5 py-1 type-caption text-white"
                               >
                                 <option value="">Select subject…</option>
                                 {subjects.map((subject) => (
@@ -446,7 +446,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                               </span>
                               <Link
                                 href="/"
-                                className="rounded-full border border-amber-200/30 px-2.5 py-0.5 text-[11px] font-medium text-amber-50 hover:bg-amber-200/10"
+                                className="rounded-full border border-amber-200/30 px-2.5 py-0.5 type-caption  text-amber-50 hover:bg-amber-200/10"
                               >
                                 Go to Timer
                               </Link>
@@ -455,7 +455,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                         </div>
                       )}
                       {members.length === 0 ? (
-                        <p className="mt-3 text-sm text-slate-300">No members found.</p>
+                        <p className="mt-3 type-body text-slate-300">No members found.</p>
                       ) : (
                         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                           {members.map((member) => {
@@ -469,11 +469,11 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <p className="text-sm font-medium text-slate-100">
+                                  <p className="type-body  text-slate-100">
                                     {member.nickname}
                                   </p>
                                   <span
-                                    className={`text-xs ${
+                                    className={`type-caption ${
                                       live?.status === "focusing"
                                         ? "text-emerald-200"
                                         : live?.status === "break"
@@ -485,7 +485,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                                   </span>
                                 </div>
                                 {live ? (
-                                  <p className="mt-1 text-xs text-slate-400">
+                                  <p className="mt-1 type-caption text-slate-400">
                                     {live.phaseStartedAt !== null
                                       ? `${formatPhaseElapsed(live.phaseStartedAt, now)} in this phase`
                                       : live.status === "idle"
@@ -496,7 +496,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                                     )}
                                   </p>
                                 ) : (
-                                  <p className="mt-1 text-xs text-slate-400">
+                                  <p className="mt-1 type-caption text-slate-400">
                                     {lastSeen !== undefined
                                       ? `Last seen ${formatLastSeen(lastSeen, now)}`
                                       : `Last seen unavailable · joined ${new Date(member.joined_at).toLocaleDateString()}`}
@@ -522,14 +522,14 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                                         onClick={() =>
                                           handleJoinSession(member)
                                         }
-                                        className="rounded-full border border-indigo-200/20 bg-indigo-300/10 px-3 py-1 text-[11px] font-medium text-indigo-100 disabled:cursor-not-allowed disabled:opacity-45"
+                                        className="rounded-full border border-indigo-200/20 bg-indigo-300/10 px-3 py-1 type-caption  text-indigo-100 disabled:cursor-not-allowed disabled:opacity-45"
                                       >
                                         {joiningUserId === member.user_id
                                           ? "Joining…"
                                           : "Join"}
                                       </button>
                                       {clockOffsetMs === null && (
-                                        <span className="text-[11px] text-slate-400">
+                                        <span className="type-caption text-slate-400">
                                           Syncing clock…
                                         </span>
                                       )}
@@ -546,7 +546,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
               </section>
             </div>
           )}
-          {error && <p role="alert" className="mt-5 rounded-xl border border-rose-200/15 bg-slate-950/70 px-4 py-3 text-sm text-rose-200">{error}</p>}
+          {error && <p role="alert" className="mt-5 rounded-xl border border-rose-200/15 bg-slate-950/70 px-4 py-3 type-body text-rose-200">{error}</p>}
         </div>
       </main>
     </>

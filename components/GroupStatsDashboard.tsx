@@ -110,22 +110,22 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
         palette={computeSkyPalette(0.35)}
         theme={studyTheme.theme}
       />
-      <main className="app-page-main relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
+      <main data-study-theme={studyTheme.theme} className="app-page-main relative min-h-screen px-4 py-8 sm:px-6 sm:py-10">
         <header className="mx-auto flex max-w-4xl items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
             <BrandLogo className="h-auto w-10 shrink-0" />
-            <h1 className="text-lg font-semibold text-white">Focusroom</h1>
+            <span className="type-nav-link text-white">Focusroom</span>
           </Link>
           <nav className="flex items-center gap-2">
             <Link
               href={`/groups/${groupId}`}
-              className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs text-slate-100"
+              className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 type-caption text-slate-100"
             >
               Group
             </Link>
             <Link
               href="/"
-              className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs text-slate-100"
+              className="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 type-caption text-slate-100"
             >
               Timer
             </Link>
@@ -133,43 +133,43 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
         </header>
 
         <div className="mx-auto mt-8 max-w-4xl">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-200/75">
+          <p className="type-caption  type-eyebrow  text-indigo-200/75">
             Group stats
           </p>
-          <h2 className="app-page-title mt-2 text-2xl font-semibold">
+          <h1 className="app-page-title mt-2 type-display">
             {currentLoaded?.group?.name ?? "Your study group"}
-          </h2>
+              </h1>
           {authLoading ? (
-            <p role="status" className="mt-6 text-sm text-slate-300">
+            <p role="status" className="mt-6 type-body text-slate-300">
               Checking account…
             </p>
           ) : !configured ? (
-            <p className="mt-6 rounded-2xl border border-amber-200/15 bg-slate-950/60 p-5 text-sm text-amber-100">
+            <p className="mt-6 rounded-2xl border border-amber-200/15 bg-slate-950/60 p-5 type-body text-amber-100">
               Group stats need Supabase configuration. Your solo timer is
               unaffected.
             </p>
           ) : !user ? (
-            <p className="mt-6 rounded-2xl border border-white/12 bg-slate-950/60 p-5 text-sm text-slate-200">
+            <p className="mt-6 rounded-2xl border border-white/12 bg-slate-950/60 p-5 type-body text-slate-200">
               Log in to view this group&apos;s stats.
             </p>
           ) : currentError ? (
             <div className="mt-6 rounded-2xl border border-rose-200/15 bg-slate-950/60 p-5">
-              <p role="alert" className="text-sm text-rose-200">{currentError}</p>
+              <p role="alert" className="type-body text-rose-200">{currentError}</p>
               <button
                 type="button"
                 onClick={() => setReloadKey((key) => key + 1)}
-                className="mt-4 rounded-lg border border-white/15 px-3 py-2 text-xs text-slate-100"
+                className="mt-4 rounded-lg border border-white/15 px-3 py-2 type-caption text-slate-100"
               >
                 Try again
               </button>
             </div>
           ) : !currentLoaded ? (
-            <p role="status" className="mt-6 text-sm text-slate-300">
+            <p role="status" className="mt-6 type-body text-slate-300">
               Loading group stats…
             </p>
           ) : (
             <>
-              <p className="mt-2 text-sm text-slate-400">
+              <p className="mt-2 type-body text-slate-400">
                 Week of{" "}
                 {currentLoaded.stats.weekStart.toLocaleDateString(undefined, {
                   month: "short",
@@ -179,29 +179,29 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
               </p>
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
                 <section className="rounded-2xl border border-white/12 bg-slate-950/60 p-5 backdrop-blur-md">
-                  <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                  <p className="type-caption  type-eyebrow  text-slate-400">
                     Total focus this week
                   </p>
-                  <p className="mt-3 text-3xl font-semibold text-white">
+                  <p className="mt-3 type-display  text-white">
                     {formatGroupFocusedTime(
                       currentLoaded.stats.weeklyFocusedMs,
                     )}
                   </p>
-                  <p className="mt-2 text-xs text-slate-400">
+                  <p className="mt-2 type-caption text-slate-400">
                     Time focused by the whole group.
                   </p>
                 </section>
                 <section className="rounded-2xl border border-white/12 bg-slate-950/60 p-5 backdrop-blur-md">
-                  <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                  <p className="type-caption  type-eyebrow  text-slate-400">
                     Group streak
                   </p>
-                  <p className="mt-3 text-3xl font-semibold text-white">
+                  <p className="mt-3 type-display  text-white">
                     {currentLoaded.stats.streakDays}{" "}
-                    <span className="text-base font-normal text-slate-300">
+                    <span className="type-body  text-slate-300">
                       {currentLoaded.stats.streakDays === 1 ? "day" : "days"}
                     </span>
                   </p>
-                  <p className="mt-2 text-xs text-slate-400">
+                  <p className="mt-2 type-caption text-slate-400">
                     Consecutive local days with a completed group session.
                   </p>
                 </section>
@@ -216,14 +216,14 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
               <section className="mt-5 rounded-2xl border border-white/12 bg-slate-950/60 p-5 backdrop-blur-md sm:p-6">
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div>
-                    <h3 className="text-lg font-semibold text-white">
+                    <h3 className="type-subheading  text-white">
                       This week&apos;s team focus
                     </h3>
-                    <p className="mt-1 text-xs text-slate-400">
+                    <p className="mt-1 type-caption text-slate-400">
                       A friendly view of time spent showing up together.
                     </p>
                   </div>
-                  <span className="text-xs text-slate-400">
+                  <span className="type-caption text-slate-400">
                     {currentLoaded.stats.memberStats.length}{" "}
                     {currentLoaded.stats.memberStats.length === 1
                       ? "member"
@@ -231,7 +231,7 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
                   </span>
                 </div>
                 {currentLoaded.stats.memberStats.length === 0 ? (
-                  <p className="mt-5 text-sm text-slate-300">
+                  <p className="mt-5 type-body text-slate-300">
                     No members to show yet.
                   </p>
                 ) : (
@@ -241,10 +241,10 @@ export function GroupStatsDashboard({ groupId }: { groupId: string }) {
                         key={member.user_id}
                         className="flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/5 px-4 py-3"
                       >
-                        <span className="truncate text-sm font-medium text-slate-100">
+                        <span className="truncate type-body  text-slate-100">
                           {member.nickname}
                         </span>
-                        <span className="shrink-0 text-sm tabular-nums text-indigo-100">
+                        <span className="shrink-0 type-body tabular-nums text-indigo-100">
                           {formatGroupFocusedTime(member.focusedMs)}
                         </span>
                       </li>

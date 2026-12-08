@@ -1209,6 +1209,7 @@ export function FocusRoom() {
       />
 
       <main
+        data-study-theme={studyTheme.theme}
         className={
           zenMode
             ? "app-page-main relative flex min-h-screen items-center justify-center px-4 py-8"
@@ -1219,29 +1220,21 @@ export function FocusRoom() {
           <header className="flex w-full flex-wrap items-center gap-x-7 gap-y-3 border-b border-emerald-100/10 pb-4">
             <Link href="#focus-room" className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300" aria-label="Focusroom home">
               <BrandLogo className="h-auto w-9 shrink-0" />
-              <span className="text-base font-semibold tracking-tight text-white">FocusRoom<span className="text-emerald-300">.</span></span>
+              <span className="type-body   text-white">FocusRoom<span className="text-emerald-300">.</span></span>
             </Link>
 
             <nav aria-label="Primary navigation" className="home-primary-nav order-3 flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 py-1 lg:order-none lg:w-auto lg:flex-1 lg:flex-nowrap lg:gap-x-7 lg:py-0">
-              <a href="#focus-room" aria-current="location" className="relative shrink-0 py-2 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-emerald-50 after:absolute after:inset-x-0 after:-bottom-[17px] after:h-px after:bg-emerald-300 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300">FOCUS</a>
-              <Link href="/planner" className="shrink-0 py-2 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">PLANNER</Link>
-              <Link href="/stats" className="shrink-0 py-2 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">STATS</Link>
-              <Link href="/groups" className="shrink-0 py-2 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">GROUPS</Link>
+              <a href="#focus-room" aria-current="location" className="relative shrink-0 py-2  type-body  text-emerald-50 after:absolute after:inset-x-0 after:-bottom-[17px] after:h-px after:bg-emerald-300 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300">Focus</a>
+              <Link href="/planner" className="shrink-0 py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Planner</Link>
+              <Link href="/stats" className="shrink-0 py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Stats</Link>
+              <Link href="/groups" className="shrink-0 py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Groups</Link>
             </nav>
 
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2 sm:gap-x-4">
-              <button type="button" onClick={() => setNotesOpen((open) => !open)} className={`py-2 font-sans text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none ${notesOpen ? "text-emerald-100" : "text-slate-400"}`} aria-label={notesOpen ? "Close notes panel" : "Open notes panel"} aria-pressed={notesOpen}>NOTES</button>
-              <button type="button" onClick={handleEnterZen} className="py-2 font-sans text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">ZEN</button>
-              <button type="button" onClick={() => setShortcutsOpen(true)} className="py-2 font-sans text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">SHORTCUTS</button>
+            <div className="home-header-utilities ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2 sm:gap-x-4">
+              <button type="button" onClick={() => setNotesOpen((open) => !open)} className={`home-header-utility-link py-2  type-body  transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none ${notesOpen ? "text-emerald-100" : "text-slate-400"}`} aria-label={notesOpen ? "Close notes panel" : "Open notes panel"} aria-pressed={notesOpen}>Notes</button>
+              <button type="button" onClick={handleEnterZen} className="home-header-utility-link py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Zen</button>
+              <button type="button" onClick={() => setShortcutsOpen(true)} className="home-header-utility-link py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Shortcuts</button>
               <AccountMenu />
-              <button
-                type="button"
-                onClick={handleStart}
-                disabled={!hydrated || timer.status === "running" || (timer.phase === "focus" && timer.status === "idle" && !selectedSubjectId)}
-                className="inline-flex min-h-10 items-center justify-center rounded-full bg-emerald-300 px-5 py-2 font-sans text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-950 shadow-[0_0_20px_rgba(110,231,183,0.12)] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-emerald-200 hover:shadow-[0_0_24px_rgba(110,231,183,0.2)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 motion-reduce:transform-none motion-reduce:transition-none"
-              >
-                {timer.status === "running" ? "IN SESSION" : timer.status === "paused" ? (timer.phase === "focus" ? "RESUME FOCUS" : "RESUME BREAK") : timer.phase === "break" ? "START BREAK" : "START FOCUS"}
-              </button>
             </div>
           </header>
         )}
@@ -1329,7 +1322,7 @@ export function FocusRoom() {
                 <button
                   type="button"
                   onClick={handleToggleFullscreen}
-                  className="rounded-full border border-white/15 bg-slate-950/60 px-3 py-1.5 text-[11px] text-slate-200 focus-visible:ring-2 focus-visible:ring-emerald-300"
+                  className="rounded-full border border-white/15 bg-slate-950/60 px-3 py-1.5 type-caption text-slate-200 focus-visible:ring-2 focus-visible:ring-emerald-300"
                 >
                   {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
                 </button>
@@ -1338,14 +1331,14 @@ export function FocusRoom() {
                   type="button"
                   onClick={handleExitZen}
                   aria-label="Exit zen mode"
-                  className="rounded-full border border-white/15 bg-slate-950/60 px-3 py-1.5 text-[11px] text-slate-200 focus-visible:ring-2 focus-visible:ring-emerald-300"
+                  className="rounded-full border border-white/15 bg-slate-950/60 px-3 py-1.5 type-caption text-slate-200 focus-visible:ring-2 focus-visible:ring-emerald-300"
                 >
                   Exit zen
                 </button>
               </div>
             )}
             {zenMode && zenNotice && (
-              <p role="status" className="text-[11px] text-amber-100">
+              <p role="status" className="type-caption text-amber-100">
                 {zenNotice}
               </p>
             )}
@@ -1353,13 +1346,13 @@ export function FocusRoom() {
             {!zenMode && joinedGroupSession && (
               <p
                 role="status"
-                className="flex items-center gap-3 rounded-full border border-indigo-200/20 bg-slate-950/60 px-4 py-2 text-xs text-indigo-100 backdrop-blur-md"
+                className="flex items-center gap-3 rounded-full border border-indigo-200/20 bg-slate-950/60 px-4 py-2 type-caption text-indigo-100 backdrop-blur-md"
               >
                 Studying with {joinedGroupSession.nickname}
                 <button
                   type="button"
                   onClick={leaveJoinedGroupSession}
-                  className="font-medium text-white underline underline-offset-4"
+                  className=" text-white underline underline-offset-4"
                 >
                   Leave
                 </button>
@@ -1367,16 +1360,16 @@ export function FocusRoom() {
             )}
 
             {!zenMode && lastSavedNotice && (
-              <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/12 bg-slate-950/60 px-4 py-2 text-xs text-slate-200 backdrop-blur-md">
+              <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/12 bg-slate-950/60 px-4 py-2 type-caption text-slate-200 backdrop-blur-md">
                 <p role="status">{lastSavedNotice}</p>
-                {shareSession && <button type="button" onClick={() => setShareOpen(true)} className="rounded-full border border-indigo-200/20 bg-indigo-300/15 px-3 py-1.5 font-medium text-indigo-100 hover:bg-indigo-300/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-200">Share session</button>}
+                {shareSession && <button type="button" onClick={() => setShareOpen(true)} className="rounded-full border border-indigo-200/20 bg-indigo-300/15 px-3 py-1.5  text-indigo-100 hover:bg-indigo-300/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-200">Share session</button>}
               </div>
             )}
 
             {!zenMode && groupSyncNotice && (
               <p
                 role="status"
-                className="rounded-full border border-amber-200/15 bg-slate-950/60 px-4 py-1.5 text-xs text-amber-100 backdrop-blur-md"
+                className="rounded-full border border-amber-200/15 bg-slate-950/60 px-4 py-1.5 type-caption text-amber-100 backdrop-blur-md"
               >
                 {groupSyncNotice}
               </p>
@@ -1399,7 +1392,7 @@ export function FocusRoom() {
             )}
 
             {!zenMode && (
-              <footer className="mt-4 text-center text-xs text-slate-300/60">
+              <footer className="mt-4 text-center type-caption text-slate-300/60">
                 Timer stays accurate in background tabs via timestamps.
               </footer>
             )}

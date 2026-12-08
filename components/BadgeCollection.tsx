@@ -27,20 +27,20 @@ export function BadgeCollection({ badges, selectedTitle, onSelectTitle }: BadgeC
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 id="badge-collection-title" className="text-sm font-semibold text-white">
+          <h2 id="badge-collection-title" className="type-body  text-white">
             Badges &amp; titles
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-300/75">
+          <p className="mt-1 type-caption  text-slate-300/75">
             Earned from your sessions and local study streaks.
           </p>
         </div>
-        <label className="flex min-w-48 flex-col gap-1.5 text-xs text-slate-300">
+        <label className="flex min-w-48 flex-col gap-1.5 type-caption text-slate-300">
           Title shown with your nickname
           <select
             value={activeTitle?.id ?? ""}
             onChange={(event) => onSelectTitle((event.currentTarget.value || null) as BadgeId | null)}
             disabled={earned.length === 0}
-            className="rounded-xl border border-white/12 bg-slate-950/80 px-3 py-2 text-sm text-white disabled:opacity-60"
+            className="rounded-xl border border-white/12 bg-slate-950/80 px-3 py-2 type-body text-white disabled:opacity-60"
           >
             <option value="">No title selected</option>
             {earned.map((badge) => (
@@ -60,14 +60,14 @@ export function BadgeCollection({ badges, selectedTitle, onSelectTitle }: BadgeC
             }`}
           >
             <div className="flex items-center justify-between gap-3">
-              <h3 className={`text-xs font-semibold ${badge.earned ? "text-emerald-100" : "text-slate-200"}`}>
+              <h3 className={`type-caption  ${badge.earned ? "text-emerald-100" : "text-slate-200"}`}>
                 {badge.title}
               </h3>
-              <span className="text-[10px] font-medium text-slate-400">
+              <span className="type-caption  text-slate-400">
                 {badge.earned ? "Earned" : progressLabel(badge)}
               </span>
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+            <p className="mt-1 type-caption  text-slate-400">
               {badge.description}
             </p>
             <progress

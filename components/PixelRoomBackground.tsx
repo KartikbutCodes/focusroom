@@ -22,6 +22,7 @@ export function PixelRoomBackground() {
       className="pixel-room-atmosphere"
       data-night={night}
     >
+      <div className="atmosphere-noise" />
       <ThemeMesh className="theme-atmosphere-mesh pixel-room-mesh" />
       <div className="pixel-room-window">
         <div className="pixel-room-sky">
@@ -34,6 +35,7 @@ export function PixelRoomBackground() {
       <div className="pixel-room-lamp">
         <span />
       </div>
+      <span className="pixel-room-cursor" />
       <div className="pixel-room-floor" />
     </div>
   );

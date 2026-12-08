@@ -33,6 +33,37 @@ export function SessionShareDialog({ session, streakDays, subjectName, onClose }
     if (!ctx) return;
     let cancelled = false;
     const createCard = async () => {
+      const resolveCanvasRole = (role: string) => {
+        const probe = document.createElement("span");
+        probe.className = role;
+        probe.style.position = "absolute";
+        probe.style.visibility = "hidden";
+        document.body.appendChild(probe);
+        const style = getComputedStyle(probe);
+        const canvasRole = {
+          family: style.fontFamily,
+          size: Number.parseFloat(style.fontSize),
+          weight: style.fontWeight,
+        };
+        probe.remove();
+        return canvasRole;
+      };
+      const display = resolveCanvasRole("type-display");
+      const heading = resolveCanvasRole("type-heading");
+      const body = resolveCanvasRole("type-body");
+      const small = resolveCanvasRole("type-small");
+      const eyebrow = resolveCanvasRole("type-eyebrow");
+      const timer = resolveCanvasRole("type-timer");
+      const canvasFont = (role: typeof body, scale: number) =>
+        `${role.weight} ${Math.round(role.size * scale)}px ${role.family}`;
+      await Promise.all([
+        document.fonts.load(canvasFont(display, 1.5)),
+        document.fonts.load(canvasFont(heading, 1.8)),
+        document.fonts.load(canvasFont(body, 2.4)),
+        document.fonts.load(canvasFont(small, 2.4)),
+        document.fonts.load(canvasFont(eyebrow, 2.3)),
+        document.fonts.load(canvasFont(timer, 1.5)),
+      ]);
       const logo = new window.Image();
       logo.src = "/focusroom-logo.png";
       let logoLoaded = true;
@@ -74,10 +105,10 @@ export function SessionShareDialog({ session, streakDays, subjectName, onClose }
         ctx.stroke();
       }
       ctx.restore();
-      ctx.fillStyle = "#a7f3d0"; ctx.font = "600 36px system-ui, sans-serif";
+      ctx.fillStyle = "#a7f3d0"; ctx.font = canvasFont(heading, 1.8);
       if (logoLoaded) ctx.drawImage(logo, 100, 96, 180, 105);
-      ctx.fillText("FOCUSROOM", logoLoaded ? 310 : 100, 155);
-      ctx.fillStyle = "#ffffff"; ctx.font = "600 82px system-ui, sans-serif";
+      ctx.fillText("Focusroom", logoLoaded ? 310 : 100, 155);
+      ctx.fillStyle = "#ffffff"; ctx.font = canvasFont(display, 1.5);
       ctx.fillText("A little more", 100, 430); ctx.fillText("locked in.", 100, 530);
       roundedRect(ctx, 76, 650, 928, 760, 42);
       ctx.fillStyle = "rgba(255,255,255,.07)"; ctx.fill();
@@ -85,26 +116,26 @@ export function SessionShareDialog({ session, streakDays, subjectName, onClose }
       const hours = Math.floor(facts.focusedMs / 3_600_000);
       const minutes = Math.floor((facts.focusedMs % 3_600_000) / 60_000);
       const focusText = hours ? `${hours}h ${minutes}m` : `${minutes}m`;
-      ctx.fillStyle = "#86efac"; ctx.font = "500 28px system-ui, sans-serif";
-      ctx.fillText("FOCUSED TIME", 132, 770);
-      ctx.fillStyle = "#ffffff"; ctx.font = "650 112px system-ui, sans-serif";
+      ctx.fillStyle = "#86efac"; ctx.font = canvasFont(eyebrow, 2.3);
+      ctx.fillText("Focused time", 132, 770);
+      ctx.fillStyle = "#ffffff"; ctx.font = canvasFont(timer, 1.5);
       ctx.fillText(focusText, 132, 900);
-      ctx.fillStyle = "#cbd5e1"; ctx.font = "500 34px system-ui, sans-serif";
+      ctx.fillStyle = "#cbd5e1"; ctx.font = canvasFont(small, 2.4);
       ctx.fillText("Focus score", 132, 1040);
-      ctx.fillStyle = "#ffffff"; ctx.font = "600 46px system-ui, sans-serif";
+      ctx.fillStyle = "#ffffff"; ctx.font = canvasFont(heading, 1.8);
       ctx.fillText(facts.focusScore === null ? "—" : `${facts.focusScore}%`, 790, 1042);
-      ctx.fillStyle = "#cbd5e1"; ctx.font = "500 34px system-ui, sans-serif";
+      ctx.fillStyle = "#cbd5e1"; ctx.font = canvasFont(small, 2.4);
       ctx.fillText("Study streak", 132, 1160);
-      ctx.fillStyle = "#ffffff"; ctx.font = "600 46px system-ui, sans-serif";
+      ctx.fillStyle = "#ffffff"; ctx.font = canvasFont(heading, 1.8);
       ctx.fillText(`${facts.streakDays} ${facts.streakDays === 1 ? "day" : "days"}`, 790, 1162);
       if (facts.subjectName) {
-        ctx.fillStyle = "#a7f3d0"; ctx.font = "500 30px system-ui, sans-serif";
+        ctx.fillStyle = "#a7f3d0"; ctx.font = canvasFont(body, 2.4);
         ctx.fillText(facts.subjectName.slice(0, 40), 132, 1290);
       }
-      ctx.fillStyle = "#cbd5e1"; ctx.font = "400 32px system-ui, sans-serif";
+      ctx.fillStyle = "#cbd5e1"; ctx.font = canvasFont(body, 2.4);
       ctx.fillText("One session at a time.", 100, 1640);
-      ctx.fillStyle = "rgba(226,232,240,.55)"; ctx.font = "400 25px system-ui, sans-serif";
-      ctx.fillText("FOCUSROOM · MAKE SPACE TO FOCUS", 100, 1770);
+      ctx.fillStyle = "rgba(226,232,240,.55)"; ctx.font = canvasFont(eyebrow, 2);
+      ctx.fillText("Focusroom · make space to focus", 100, 1770);
       canvas.toBlob((blob) => {
         if (cancelled) return;
         if (!blob) { setStatus("Your browser could not create the share card."); return; }
@@ -171,17 +202,17 @@ export function SessionShareDialog({ session, streakDays, subjectName, onClose }
     <div className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="share-card-title" className="app-theme-surface my-4 w-full max-w-md rounded-2xl border border-white/15 bg-slate-950 p-5 text-white shadow-2xl">
         <div className="flex items-center justify-between gap-3">
-          <div><h2 id="share-card-title" className="text-base font-semibold">Share this session</h2><p className="mt-1 text-xs text-slate-400">A quiet little record of showing up.</p></div>
-          <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-xs text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-300">Close</button>
+          <div><h2 id="share-card-title" className="type-body ">Share this session</h2><p className="mt-1 type-caption text-slate-400">A quiet little record of showing up.</p></div>
+          <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 type-caption text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-300">Close</button>
         </div>
         {previewUrl ? <Image src={previewUrl} alt="Preview of your Focusroom session share card" width={270} height={480} unoptimized className="mx-auto mt-4 max-h-[52dvh] w-auto rounded-xl border border-white/10 object-contain" /> : <div className="mt-4 h-56 rounded-xl bg-white/5" aria-label="Creating share card" />}
-        {subjectName && <label className="mt-4 flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={includeSubject} onChange={(event) => setIncludeSubject(event.currentTarget.checked)} />Include subject name</label>}
+        {subjectName && <label className="mt-4 flex items-center gap-2 type-caption text-slate-300"><input type="checkbox" checked={includeSubject} onChange={(event) => setIncludeSubject(event.currentTarget.checked)} />Include subject name</label>}
         <div className="mt-4 grid grid-cols-3 gap-2">
-          <button type="button" disabled={!image} onClick={() => void download()} className="app-primary-button rounded-xl px-3 py-2.5 text-xs font-semibold disabled:opacity-50">Download</button>
-          <button type="button" disabled={!image} onClick={() => void share()} className="rounded-xl border border-indigo-200/20 bg-indigo-300/15 px-3 py-2.5 text-xs font-medium text-indigo-100 disabled:opacity-50">Share</button>
-          <button type="button" disabled={!image} onClick={() => void copy()} className="rounded-xl border border-white/15 px-3 py-2.5 text-xs font-medium text-slate-200 disabled:opacity-50">Copy</button>
+          <button type="button" disabled={!image} onClick={() => void download()} className="app-primary-button rounded-xl px-3 py-2.5 type-caption  disabled:opacity-50">Download</button>
+          <button type="button" disabled={!image} onClick={() => void share()} className="rounded-xl border border-indigo-200/20 bg-indigo-300/15 px-3 py-2.5 type-caption  text-indigo-100 disabled:opacity-50">Share</button>
+          <button type="button" disabled={!image} onClick={() => void copy()} className="rounded-xl border border-white/15 px-3 py-2.5 type-caption  text-slate-200 disabled:opacity-50">Copy</button>
         </div>
-        {status && <p role="status" className="mt-3 text-xs text-slate-300">{status}</p>}
+        {status && <p role="status" className="mt-3 type-caption text-slate-300">{status}</p>}
       </section>
     </div>
   );
