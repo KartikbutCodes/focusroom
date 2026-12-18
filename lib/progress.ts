@@ -70,6 +70,12 @@ function bestCompletedStreak(sessions: StudySession[]): number {
 
 function focusScore(session: StudySession): number | null {
   if (
+    typeof session.focusScore === "number" &&
+    Number.isFinite(session.focusScore)
+  ) {
+    return Math.min(100, Math.max(0, Math.round(session.focusScore)));
+  }
+  if (
     session.distractions === undefined ||
     session.awayMs === undefined ||
     session.idleMs === undefined

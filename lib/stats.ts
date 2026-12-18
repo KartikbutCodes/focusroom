@@ -120,9 +120,16 @@ export function computeIntentionFinishRate(
 export function computeFocusScore(
   session: Pick<
     StudySession,
-    "actualFocusedMs" | "distractions" | "awayMs" | "idleMs"
+    "actualFocusedMs" | "distractions" | "awayMs" | "idleMs" | "focusScore"
   >,
 ): number | null {
+  // Always honor the score stored at save time; never recompute old sessions.
+  if (
+    typeof session.focusScore === "number" &&
+    Number.isFinite(session.focusScore)
+  ) {
+    return Math.min(100, Math.max(0, Math.round(session.focusScore)));
+  }
   if (
     session.distractions === undefined ||
     session.awayMs === undefined ||

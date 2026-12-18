@@ -1,6 +1,44 @@
-import type { PersistedTimerState } from "./types";
+import type { PersistedTimerState, StrictModeSettings } from "./types";
 
 export const IDLE_TIMEOUT_MS = 2 * 60_000;
+
+export const DEFAULT_STRICT_MODE_SETTINGS: StrictModeSettings = {
+  enabled: false,
+  thresholdMinutes: 5,
+};
+
+export function getIdleThresholdMs(
+  strictMode: StrictModeSettings = DEFAULT_STRICT_MODE_SETTINGS,
+): number {
+  return strictMode.enabled
+    ? strictMode.thresholdMinutes * 60_000
+    : IDLE_TIMEOUT_MS;
+}
+
+export function computeSessionFocusOutcome(
+  elapsedMs: number,
+  tracking: FocusTrackingMetrics,
+  strictModeEnabled: boolean,
+): {
+  actualFocusedMs: number;
+  focusScore: number | null;
+} {
+  const safeElapsed = Math.max(0, elapsedMs);
+  const awayMs = Math.min(safeElapsed, Math.max(0, tracking.awayMs));
+  const idleMs = Math.min(
+    Math.max(0, safeElapsed - awayMs),
+    Math.max(0, tracking.idleMs),
+  );
+  const actualFocusedMs = strictModeEnabled
+    ? Math.max(0, safeElapsed - awayMs - idleMs)
+    : Math.max(0, safeElapsed - awayMs);
+  const denominator = strictModeEnabled
+    ? actualFocusedMs + awayMs + idleMs
+    : actualFocusedMs + awayMs;
+  const focusScore =
+    denominator > 0 ? Math.round((actualFocusedMs / denominator) * 100) : null;
+  return { actualFocusedMs, focusScore };
+}
 
 export interface FocusTrackingMetrics {
   distractions: number;
@@ -30,20 +68,20 @@ function getTrackingEndAt(state: PersistedTimerState, now: number): number {
 function getPendingIdleMs(
   state: PersistedTimerState,
   now: number,
+  idleThresholdMs = IDLE_TIMEOUT_MS,
 ): number {
   if (
     state.phase !== "focus" ||
     state.status !== "running" ||
     state.awayStartedAt !== null ||
-    state.lastActivityAt === null ||
-    state.readingMode === true
+    state.lastActivityAt === null
   ) {
     return 0;
   }
 
   const endAt = getTrackingEndAt(state, now);
   const idleStartAt = Math.max(
-    state.lastActivityAt + IDLE_TIMEOUT_MS,
+    state.lastActivityAt + idleThresholdMs,
     state.startedAt ?? state.lastActivityAt,
   );
   return Math.max(0, endAt - idleStartAt);
@@ -52,6 +90,7 @@ function getPendingIdleMs(
 export function getFocusTrackingMetrics(
   state: PersistedTimerState,
   now: number,
+  idleThresholdMs = IDLE_TIMEOUT_MS,
 ): FocusTrackingMetrics {
   const endAt = getTrackingEndAt(state, now);
   const awayStartAt = state.awayStartedAt;
@@ -76,7 +115,7 @@ export function getFocusTrackingMetrics(
   );
   const idleMs = Math.min(
     Math.max(0, availableMs - awayMs),
-    Math.max(0, state.idleMs) + getPendingIdleMs(state, now),
+    Math.max(0, state.idleMs) + getPendingIdleMs(state, now, idleThresholdMs),
   );
 
   return {
@@ -89,6 +128,7 @@ export function getFocusTrackingMetrics(
 export function recordFocusLeave(
   state: PersistedTimerState,
   now: number,
+  idleThresholdMs = IDLE_TIMEOUT_MS,
 ): PersistedTimerState {
   if (
     state.phase !== "focus" ||
@@ -103,7 +143,7 @@ export function recordFocusLeave(
   if (endAt <= state.startedAt || now >= state.startedAt + state.durationMs) {
     return state;
   }
-  const metrics = getFocusTrackingMetrics(state, endAt);
+  const metrics = getFocusTrackingMetrics(state, endAt, idleThresholdMs);
 
   return {
     ...state,
@@ -117,11 +157,12 @@ export function recordFocusLeave(
 export function recordFocusActivity(
   state: PersistedTimerState,
   now: number,
+  idleThresholdMs = IDLE_TIMEOUT_MS,
 ): PersistedTimerState {
   if (state.phase !== "focus" || state.status !== "running") return state;
 
   const activityAt = getTrackingEndAt(state, now);
-  const metrics = getFocusTrackingMetrics(state, activityAt);
+  const metrics = getFocusTrackingMetrics(state, activityAt, idleThresholdMs);
   return {
     ...state,
     distractions: metrics.distractions,
@@ -135,8 +176,9 @@ export function recordFocusActivity(
 export function stopFocusTracking(
   state: PersistedTimerState,
   now: number,
+  idleThresholdMs = IDLE_TIMEOUT_MS,
 ): PersistedTimerState {
-  const metrics = getFocusTrackingMetrics(state, now);
+  const metrics = getFocusTrackingMetrics(state, now, idleThresholdMs);
   return {
     ...state,
     distractions: metrics.distractions,

@@ -8,6 +8,8 @@ import type {
   FocusTone,
   PersistedTimerState,
   SoundSettings,
+  StrictIdleThresholdMinutes,
+  StrictModeSettings,
   Subject,
 } from "@/lib/types";
 
@@ -17,14 +19,14 @@ interface FocusTimerProps {
   now: number;
   selectedSubject: Subject | null;
   intentionDraft: string;
-  readingMode: boolean;
+  strictMode: StrictModeSettings;
   keepScreenAwake: boolean;
   tone: FocusTone;
   soundSettings: SoundSettings;
   canStartFocus: boolean;
   onToneChange: (tone: FocusTone) => void;
   onIntentionChange: (intention: string) => void;
-  onReadingModeChange: (enabled: boolean) => void;
+  onStrictModeChange: (settings: StrictModeSettings) => void;
   onKeepScreenAwakeChange: (enabled: boolean) => void;
   onSoundSettingsChange: (settings: SoundSettings) => void;
   onStart: () => void;
@@ -42,14 +44,14 @@ export function FocusTimer({
   now,
   selectedSubject,
   intentionDraft,
-  readingMode,
+  strictMode,
   keepScreenAwake,
   tone,
   soundSettings,
   canStartFocus,
   onToneChange,
   onIntentionChange,
-  onReadingModeChange,
+  onStrictModeChange,
   onKeepScreenAwakeChange,
   onSoundSettingsChange,
   onStart,
@@ -214,14 +216,41 @@ export function FocusTimer({
 
       <div className="mb-4 flex w-full flex-wrap items-center justify-center gap-3">
         {isFocus && (
-          <button
-            type="button"
-            aria-pressed={readingMode}
-            onClick={() => onReadingModeChange(!readingMode)}
-            className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 type-caption text-slate-200 transition-colors hover:bg-white/10"
-          >
-            Reading {readingMode ? "on" : "off"}
-          </button>
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-pressed={strictMode.enabled}
+              onClick={() =>
+                onStrictModeChange({
+                  ...strictMode,
+                  enabled: !strictMode.enabled,
+                })
+              }
+              className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 type-caption text-slate-200 transition-colors hover:bg-white/10"
+            >
+              Strict {strictMode.enabled ? "on" : "off"}
+            </button>
+            {strictMode.enabled && (
+              <select
+                aria-label="Strict idle threshold"
+                value={strictMode.thresholdMinutes}
+                onChange={(event) => {
+                  const value = Number(event.currentTarget.value);
+                  const thresholdMinutes: StrictIdleThresholdMinutes =
+                    value === 2 || value === 5 || value === 10 ? value : 5;
+                  onStrictModeChange({
+                    ...strictMode,
+                    thresholdMinutes,
+                  });
+                }}
+                className="rounded-full border border-white/10 bg-slate-950/70 px-2.5 py-1.5 type-caption text-slate-200"
+              >
+                <option value={2}>2m</option>
+                <option value={5}>5m</option>
+                <option value={10}>10m</option>
+              </select>
+            )}
+          </div>
         )}
         <button
           type="button"

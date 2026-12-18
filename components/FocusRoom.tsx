@@ -65,19 +65,23 @@ import {
   getDailyGoalMinutesSnapshot,
   getExamSnapshot,
   getJoinedGroupSessionSnapshot,
+  getMutedMembersSnapshot,
   getSelectedSubjectSnapshot,
   getServerExamSnapshot,
   getServerDailyGoalMinutesSnapshot,
   getServerJoinedGroupSessionSnapshot,
+  getServerMutedMembersSnapshot,
   getServerSelectedSubjectSnapshot,
   getServerSubjectsSnapshot,
   getServerTimerSnapshot,
   getServerToneSnapshot,
   getServerSoundSettingsSnapshot,
+  getServerStrictModeSnapshot,
   getServerSessionsSnapshot,
   getSubjectsSnapshot,
   getSessionsSnapshot,
   getSoundSettingsSnapshot,
+  getStrictModeSnapshot,
   getServerWakeLockSettingSnapshot,
   getWakeLockSettingSnapshot,
   getToneSnapshot,
@@ -89,16 +93,19 @@ import {
   saveWakeLockSetting,
   saveTimerState,
   saveSoundSettings,
+  saveStrictModeSettings,
   saveTone,
   setSelectedSubjectId,
   subscribeExam,
   subscribeDailyGoal,
   subscribeJoinedGroupSession,
+  subscribeMutedMembers,
   subscribeSelectedSubject,
   subscribeSubjects,
   subscribeTimer,
   subscribeTone,
   subscribeSoundSettings,
+  subscribeStrictMode,
   subscribeWakeLockSetting,
   subscribeSessions,
   updateSubject,
@@ -123,7 +130,11 @@ import {
   formatClock,
   getPhaseDurationMs,
 } from "@/lib/timer";
-import { getFocusTrackingMetrics } from "@/lib/focus-tracking";
+import {
+  computeSessionFocusOutcome,
+  getFocusTrackingMetrics,
+  getIdleThresholdMs,
+} from "@/lib/focus-tracking";
 import type {
   CustomDurations,
   ExamGoal,
@@ -194,11 +205,15 @@ function crossedMilestone(
 function formatSessionSummary(session: StudySession): string {
   const score = computeFocusScore(session) ?? 0;
   const distractions = session.distractions ?? 0;
+  const idlePart =
+    (session.idleMs ?? 0) > 0
+      ? `, ${formatFocusDuration(session.idleMs ?? 0)} without input`
+      : "";
+  const strictTag = session.strictMode ? " · Strict" : "";
+  const readingTag = session.mode === "reading" ? " · reading" : "";
   return `${score}% focused, ${distractions} ${
     distractions === 1 ? "distraction" : "distractions"
-  }, ${formatFocusDuration(session.awayMs ?? 0)} away${
-    session.mode === "reading" ? " · reading" : ""
-  }`;
+  }, ${formatFocusDuration(session.awayMs ?? 0)} away${idlePart}${strictTag}${readingTag}`;
 }
 
 export function FocusRoom() {
@@ -228,6 +243,11 @@ export function FocusRoom() {
     subscribeJoinedGroupSession,
     getJoinedGroupSessionSnapshot,
     getServerJoinedGroupSessionSnapshot,
+  );
+  const mutedMemberIds = useSyncExternalStore(
+    subscribeMutedMembers,
+    getMutedMembersSnapshot,
+    getServerMutedMembersSnapshot,
   );
   const examGoal = useSyncExternalStore(
     subscribeExam,
@@ -296,6 +316,15 @@ export function FocusRoom() {
     getSoundSettingsSnapshot,
     getServerSoundSettingsSnapshot,
   );
+  const strictMode = useSyncExternalStore(
+    subscribeStrictMode,
+    getStrictModeSnapshot,
+    getServerStrictModeSnapshot,
+  );
+  const strictModeRef = useRef(strictMode);
+  useEffect(() => {
+    strictModeRef.current = strictMode;
+  }, [strictMode]);
   const studyTheme = useStudyTheme();
   const toneRef = useRef(tone);
   useEffect(() => {
@@ -584,6 +613,7 @@ export function FocusRoom() {
           currentNow,
           fallbackId,
           isWindowActive() && !treatAsAway,
+          strictModeRef.current,
         );
 
       if (completedSessions.length > 0) {
@@ -677,7 +707,11 @@ export function FocusRoom() {
       }
       if (pendingActivityAt === null) return;
       const latest = getTimerSnapshot();
-      const next = recordFocusActivity(latest, pendingActivityAt);
+      const next = recordFocusActivity(
+        latest,
+        pendingActivityAt,
+        getIdleThresholdMs(strictModeRef.current),
+      );
       pendingActivityAt = null;
       if (next !== latest) saveTimerState(next);
     }
@@ -687,7 +721,11 @@ export function FocusRoom() {
       const latest = getTimerSnapshot();
       const hadAwayInterval =
         wasAwayRef.current || latest.awayStartedAt !== null;
-      const next = recordFocusActivity(latest, Date.now());
+      const next = recordFocusActivity(
+        latest,
+        Date.now(),
+        getIdleThresholdMs(strictModeRef.current),
+      );
       if (next !== latest) saveTimerState(next);
       if (hadAwayInterval) {
         wasAwayRef.current = false;
@@ -709,7 +747,11 @@ export function FocusRoom() {
     function handleLeave() {
       flushPendingActivity();
       const latest = getTimerSnapshot();
-      const next = recordFocusLeave(latest, Date.now());
+      const next = recordFocusLeave(
+        latest,
+        Date.now(),
+        getIdleThresholdMs(strictModeRef.current),
+      );
       if (next !== latest) {
         wasAwayRef.current = true;
         setFocusReturnMessage(null);
@@ -800,18 +842,18 @@ export function FocusRoom() {
   }, [hydrated, timer.status, syncSavedSessionsToGroup]);
 
   const effectiveNow = now ?? 0;
+  const idleThresholdMs = getIdleThresholdMs(strictMode);
   const activeTracking =
     timer.phase === "focus" && timer.status !== "idle"
-      ? getFocusTrackingMetrics(timer, effectiveNow)
+      ? getFocusTrackingMetrics(timer, effectiveNow, idleThresholdMs)
       : null;
   const activeFocusMs =
-    timer.phase === "focus" && timer.status !== "idle"
-      ? Math.max(
-          0,
-          computeActualFocusedMs(timer, effectiveNow) -
-            (activeTracking?.awayMs ?? 0) -
-            (activeTracking?.idleMs ?? 0),
-        )
+    timer.phase === "focus" && timer.status !== "idle" && activeTracking
+      ? computeSessionFocusOutcome(
+          computeActualFocusedMs(timer, effectiveNow),
+          activeTracking,
+          strictMode.enabled,
+        ).actualFocusedMs
       : 0;
   const dailyGoalProgress = computeDailyGoalProgress(
     hydrated ? sessions : [],
@@ -849,11 +891,16 @@ export function FocusRoom() {
           : "idle");
 
   function savePartialFocusIfNeeded(currentNow: number) {
-    const activeTimer = recordFocusActivity(timer, currentNow);
+    const activeTimer = recordFocusActivity(
+      timer,
+      currentNow,
+      getIdleThresholdMs(strictMode),
+    );
     const partial = buildInterruptedSession(
       activeTimer,
       currentNow,
       selectedSubjectId,
+      strictMode,
     );
     if (!partial) return;
     const [saved] = appendSessions([partial]);
@@ -923,7 +970,6 @@ export function FocusRoom() {
         : timer.phase === "focus" && intentionDraft.trim()
           ? intentionDraft.trim().slice(0, 80)
           : undefined,
-      readingMode: timer.readingMode === true,
     });
     if (!isResuming && timer.phase === "focus") setIntentionDraft("");
     if (isResuming) {
@@ -1052,18 +1098,6 @@ export function FocusRoom() {
       durationMs: freshDuration,
     };
     saveTimerState(next);
-  }
-
-  function handleReadingModeChange(enabled: boolean) {
-    const current = getTimerSnapshot();
-    saveTimerState({
-      ...current,
-      readingMode: enabled,
-      lastActivityAt:
-        current.phase === "focus" && current.status === "running"
-          ? Date.now()
-          : current.lastActivityAt,
-    });
   }
 
   function handleIntentionResult(result: IntentionResult) {
@@ -1256,14 +1290,14 @@ export function FocusRoom() {
               now={effectiveNow}
               selectedSubject={hydrated ? activeSessionSubject : null}
               intentionDraft={intentionDraft}
-              readingMode={timer.readingMode === true}
+              strictMode={strictMode}
               keepScreenAwake={keepScreenAwake}
               tone={tone}
               soundSettings={soundSettings}
               canStartFocus={hydrated && selectedSubjectId !== null}
               onToneChange={saveTone}
               onIntentionChange={setIntentionDraft}
-              onReadingModeChange={handleReadingModeChange}
+              onStrictModeChange={saveStrictModeSettings}
               onKeepScreenAwakeChange={handleWakeLockSettingChange}
               onSoundSettingsChange={saveSoundSettings}
               onStart={handleStart}
@@ -1343,7 +1377,12 @@ export function FocusRoom() {
               </p>
             )}
 
-            {!zenMode && joinedGroupSession && (
+            {!zenMode &&
+              joinedGroupSession &&
+              !(
+                joinedGroupSession.hostUserId &&
+                mutedMemberIds.includes(joinedGroupSession.hostUserId)
+              ) && (
               <p
                 role="status"
                 className="flex items-center gap-3 rounded-full border border-indigo-200/20 bg-slate-950/60 px-4 py-2 type-caption text-indigo-100 backdrop-blur-md"

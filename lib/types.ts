@@ -13,6 +13,13 @@ export interface SoundSettings {
 
 export type StudyThemeId = "night-sky" | "rainy-window" | "pixel-room";
 
+export type StrictIdleThresholdMinutes = 2 | 5 | 10;
+
+export interface StrictModeSettings {
+  enabled: boolean;
+  thresholdMinutes: StrictIdleThresholdMinutes;
+}
+
 export interface CustomDurations {
   focusMinutes: number;
   breakMinutes: number;
@@ -51,8 +58,6 @@ export interface PersistedTimerState {
   lastActivityAt: number | null;
   /** Optional intention for the current focus session. */
   sessionIntention?: string;
-  /** Reading sessions track leaving the tab but do not infer idle time. */
-  readingMode?: boolean;
 }
 
 export interface JoinedGroupSession {
@@ -92,6 +97,10 @@ export interface StudySession {
   distractions?: number;
   awayMs?: number;
   idleMs?: number;
+  /** Stored once at save time so stats never recompute old sessions. */
+  focusScore?: number;
+  /** True when the session was scored under Strict mode. */
+  strictMode?: boolean;
   intention?: string;
   intentionResult?: "yes" | "partly" | "no";
   mode?: "reading";

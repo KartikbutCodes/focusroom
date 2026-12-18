@@ -16,13 +16,19 @@ import {
   leaveStudyGroup,
   listGroupMembers,
   listStudyGroups,
+  removeGroupMember,
+  rotateGroupInviteCode,
   type GroupMember,
   type StudyGroup,
 } from "@/lib/groups";
 import {
+  detachJoinedGroupSession,
   getActiveGroupSnapshot,
+  getJoinedGroupSessionSnapshot,
+  getMutedMembersSnapshot,
   getSelectedSubjectSnapshot,
   getServerActiveGroupSnapshot,
+  getServerMutedMembersSnapshot,
   getServerSelectedSubjectSnapshot,
   getServerShareSubjectWithGroupSnapshot,
   getServerSubjectsSnapshot,
@@ -34,9 +40,11 @@ import {
   setShareSubjectWithGroup,
   startJoinedGroupSession,
   subscribeActiveGroup,
+  subscribeMutedMembers,
   subscribeSelectedSubject,
   subscribeShareSubjectWithGroup,
   subscribeSubjects,
+  toggleMutedMember,
 } from "@/lib/storage";
 import { computeSkyPalette } from "@/lib/sky";
 import {
@@ -86,7 +94,14 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
     getActiveGroupSnapshot,
     getServerActiveGroupSnapshot,
   );
+  const mutedMemberIds = useSyncExternalStore(
+    subscribeMutedMembers,
+    getMutedMembersSnapshot,
+    getServerMutedMembersSnapshot,
+  );
   const [groups, setGroups] = useState<StudyGroup[]>([]);
+  const [groupsLoaded, setGroupsLoaded] = useState(false);
+  const [removedFromGroup, setRemovedFromGroup] = useState(false);
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -97,6 +112,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
   const [joiningUserId, setJoiningUserId] = useState<string | null>(null);
   const selectedId = groupId ?? activeGroupId;
   const selected = groups.find((group) => group.id === selectedId) ?? null;
+  const isOwner = Boolean(user && selected && selected.owner_id === user.id);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setNow(Date.now()), 1000);
@@ -112,6 +128,18 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
       .then((nextGroups) => {
         if (!active) return;
         setGroups(nextGroups);
+        setGroupsLoaded(true);
+        if (groupId && !nextGroups.some((group) => group.id === groupId)) {
+          setRemovedFromGroup(true);
+          if (activeGroupId === groupId) {
+            setActiveGroupId(nextGroups[0]?.id ?? null);
+          }
+          if (getJoinedGroupSessionSnapshot()?.groupId === groupId) {
+            detachJoinedGroupSession();
+          }
+          return;
+        }
+        setRemovedFromGroup(false);
         if (!groupId && !activeGroupId && nextGroups[0]) {
           setActiveGroupId(nextGroups[0].id);
         }
@@ -125,13 +153,26 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
   }, [user, groupId, activeGroupId]);
 
   useEffect(() => {
-    if (!selected) {
+    if (!selected || !user) {
       return;
     }
     let active = true;
     void listGroupMembers(selected.id)
       .then((nextMembers) => {
-        if (active) setMembers(nextMembers);
+        if (!active) return;
+        if (!nextMembers.some((member) => member.user_id === user.id)) {
+          setRemovedFromGroup(true);
+          const remaining = groups.filter((group) => group.id !== selected.id);
+          setGroups(remaining);
+          if (activeGroupId === selected.id) {
+            setActiveGroupId(remaining[0]?.id ?? null);
+          }
+          if (getJoinedGroupSessionSnapshot()?.groupId === selected.id) {
+            detachJoinedGroupSession();
+          }
+          return;
+        }
+        setMembers(nextMembers);
       })
       .catch((requestError: unknown) => {
         if (active) setError(groupErrorMessage(requestError));
@@ -139,7 +180,46 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
     return () => {
       active = false;
     };
-  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected?.id, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // If presence loses permission (e.g. removed mid-session), re-check membership immediately.
+  useEffect(() => {
+    if (
+      !user ||
+      !selected ||
+      !presenceError ||
+      (!presenceError.toLowerCase().includes("removed") &&
+        !presenceError.toLowerCase().includes("permission"))
+    ) {
+      return;
+    }
+    let active = true;
+    void listGroupMembers(selected.id)
+      .then((nextMembers) => {
+        if (!active) return;
+        if (!nextMembers.some((member) => member.user_id === user.id)) {
+          setRemovedFromGroup(true);
+          const remaining = groups.filter((group) => group.id !== selected.id);
+          setGroups(remaining);
+          if (activeGroupId === selected.id) {
+            setActiveGroupId(remaining[0]?.id ?? null);
+          }
+          if (getJoinedGroupSessionSnapshot()?.groupId === selected.id) {
+            detachJoinedGroupSession();
+          }
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setRemovedFromGroup(true);
+        if (activeGroupId === selected.id) {
+          setActiveGroupId(null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [presenceError, selected?.id, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleCreate() {
     const trimmed = name.trim();
@@ -192,6 +272,58 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
       const remaining = groups.filter((group) => group.id !== selected.id);
       setGroups(remaining);
       setActiveGroupId(remaining[0]?.id ?? null);
+    } catch (requestError: unknown) {
+      setError(groupErrorMessage(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRotateInviteCode() {
+    if (!selected || !isOwner) return;
+    if (
+      !window.confirm(
+        "Change the invite code? The old code will stop working immediately.",
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setCopyMessage(null);
+    try {
+      const nextCode = await rotateGroupInviteCode(selected.id);
+      setGroups((prev) =>
+        prev.map((group) =>
+          group.id === selected.id
+            ? { ...group, invite_code: nextCode }
+            : group,
+        ),
+      );
+      setCopyMessage("Invite code changed. The old code no longer works.");
+    } catch (requestError: unknown) {
+      setError(groupErrorMessage(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRemoveMember(member: GroupMember) {
+    if (!selected || !isOwner || !user || member.user_id === user.id) return;
+    if (
+      !window.confirm(
+        `Remove ${member.nickname} from ${selected.name}? They will lose access immediately.`,
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await removeGroupMember(selected.id, member.user_id);
+      setMembers((prev) =>
+        prev.filter((item) => item.user_id !== member.user_id),
+      );
     } catch (requestError: unknown) {
       setError(groupErrorMessage(requestError));
     } finally {
@@ -356,7 +488,23 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
               </aside>
 
               <section className="min-h-72 rounded-2xl border border-white/12 bg-slate-950/60 p-5 backdrop-blur-md sm:p-6">
-                {!selected ? (
+                {removedFromGroup || (groupId && groupsLoaded && !selected) ? (
+                  <div>
+                    <h3 className="type-subheading text-white">
+                      You were removed from this group
+                    </h3>
+                    <p className="mt-2 type-body text-slate-300">
+                      You no longer have access to this group&apos;s members or live presence.
+                    </p>
+                    <Link
+                      href="/groups"
+                      onClick={() => setRemovedFromGroup(false)}
+                      className="mt-4 inline-flex rounded-lg border border-white/15 px-3 py-1.5 type-caption text-slate-100 hover:bg-white/8"
+                    >
+                      Back to your groups
+                    </Link>
+                  </div>
+                ) : !selected ? (
                   <div>
                     <h3 className="type-subheading  text-white">Select or create a group</h3>
                     <p className="mt-2 type-body text-slate-300">Create a private study room or join a friend&apos;s room with an invite code.</p>
@@ -366,15 +514,27 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
                         <h3 className="type-heading  text-white">{selected.name}</h3>
-                        <Link
-                          href={`/groups/${selected.id}/stats`}
-                          className="mt-2 inline-flex rounded-lg border border-white/12 px-3 py-1.5 type-caption text-slate-200 transition hover:bg-white/8"
-                        >
-                          Group stats
-                        </Link>
-                        <button type="button" onClick={() => void copyInviteCode()} className="mt-2 rounded-lg border border-white/12 px-3 py-1.5 type-caption text-slate-200">
-                          Invite: <strong>{selected.invite_code}</strong> · Copy
-                        </button>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/groups/${selected.id}/stats`}
+                            className="inline-flex rounded-lg border border-white/12 px-3 py-1.5 type-caption text-slate-200 transition hover:bg-white/8"
+                          >
+                            Group stats
+                          </Link>
+                          <button type="button" onClick={() => void copyInviteCode()} className="rounded-lg border border-white/12 px-3 py-1.5 type-caption text-slate-200">
+                            Invite: <strong>{selected.invite_code}</strong> · Copy
+                          </button>
+                          {isOwner && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleRotateInviteCode()}
+                              className="rounded-lg border border-indigo-200/20 px-3 py-1.5 type-caption text-indigo-100 hover:bg-indigo-300/10 disabled:opacity-50"
+                            >
+                              Change invite code
+                            </button>
+                          )}
+                        </div>
                         {copyMessage && <p role="status" className="mt-2 type-caption text-emerald-200">{copyMessage}</p>}
                       </div>
                       <button type="button" disabled={busy} onClick={() => void handleLeave()} className="rounded-lg border border-rose-200/20 px-3 py-1.5 type-caption text-rose-200 disabled:opacity-50">
@@ -459,7 +619,9 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                       ) : (
                         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                           {members.map((member) => {
-                            const live = presenceByUserId[member.user_id];
+                            const isSelf = Boolean(user && member.user_id === user.id);
+                            const isMuted = !isSelf && mutedMemberIds.includes(member.user_id);
+                            const live = isMuted ? undefined : presenceByUserId[member.user_id];
                             const lastSeen = lastSeenByUserId[member.user_id];
                             return (
                               <li
@@ -474,17 +636,27 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                                   </p>
                                   <span
                                     className={`type-caption ${
-                                      live?.status === "focusing"
-                                        ? "text-emerald-200"
-                                        : live?.status === "break"
-                                          ? "text-amber-200"
-                                          : "text-slate-400"
+                                      isMuted
+                                        ? "text-slate-400"
+                                        : live?.status === "focusing"
+                                          ? "text-emerald-200"
+                                          : live?.status === "break"
+                                            ? "text-amber-200"
+                                            : "text-slate-400"
                                     }`}
                                   >
-                                    {live ? presenceLabel(live.status) : "Offline"}
+                                    {isMuted
+                                      ? "Muted"
+                                      : live
+                                        ? presenceLabel(live.status)
+                                        : "Offline"}
                                   </span>
                                 </div>
-                                {live ? (
+                                {isMuted ? (
+                                  <p className="mt-1 type-caption text-slate-400">
+                                    Muted on this device (cheers, nudges, and buddy banners hidden).
+                                  </p>
+                                ) : live ? (
                                   <p className="mt-1 type-caption text-slate-400">
                                     {live.phaseStartedAt !== null
                                       ? `${formatPhaseElapsed(live.phaseStartedAt, now)} in this phase`
@@ -502,9 +674,10 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                                       : `Last seen unavailable · joined ${new Date(member.joined_at).toLocaleDateString()}`}
                                   </p>
                                 )}
-                                {live?.status === "focusing" &&
+                                {!isMuted &&
+                                  live?.status === "focusing" &&
                                   user &&
-                                  member.user_id !== user.id && (
+                                  !isSelf && (
                                     <div className="mt-2 flex items-center gap-2">
                                       <button
                                         type="button"
@@ -535,6 +708,27 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                                       )}
                                     </div>
                                   )}
+                                {user && !isSelf && (
+                                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleMutedMember(member.user_id)}
+                                      className="rounded-full border border-white/12 px-2.5 py-0.5 text-[11px] text-slate-300 hover:bg-white/8"
+                                    >
+                                      {isMuted ? "Unmute" : "Mute this member"}
+                                    </button>
+                                    {isOwner && (
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void handleRemoveMember(member)}
+                                        className="rounded-full border border-rose-200/20 px-2.5 py-0.5 text-[11px] text-rose-200 hover:bg-rose-300/10 disabled:opacity-50"
+                                      >
+                                        Remove
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
                               </li>
                             );
                           })}

@@ -1,12 +1,16 @@
 import type {
   CustomDurations,
   PersistedTimerState,
+  StrictModeSettings,
   StudySession,
   TimerPhase,
   TimerPresetId,
 } from "./types";
 import {
+  computeSessionFocusOutcome,
+  DEFAULT_STRICT_MODE_SETTINGS,
   getFocusTrackingMetrics,
+  getIdleThresholdMs,
   recordFocusLeave,
   resetFocusTracking,
 } from "./focus-tracking";
@@ -194,17 +198,20 @@ export function buildInterruptedSession(
   state: PersistedTimerState,
   now: number,
   fallbackSubjectId: string | null,
+  strictMode: StrictModeSettings = DEFAULT_STRICT_MODE_SETTINGS,
 ): Omit<StudySession, "id"> | null {
   if (state.phase !== "focus" || state.status === "idle") {
     return null;
   }
-  const actualFocusedMs = computeActualFocusedMs(state, now);
-  const tracking = getFocusTrackingMetrics(state, now);
-  const focusedMs = Math.max(
-    0,
-    actualFocusedMs - tracking.awayMs - tracking.idleMs,
+  const elapsedMs = computeActualFocusedMs(state, now);
+  const idleThresholdMs = getIdleThresholdMs(strictMode);
+  const tracking = getFocusTrackingMetrics(state, now, idleThresholdMs);
+  const { actualFocusedMs, focusScore } = computeSessionFocusOutcome(
+    elapsedMs,
+    tracking,
+    strictMode.enabled,
   );
-  if (actualFocusedMs < 1000) {
+  if (elapsedMs < 1000) {
     return null;
   }
   const subjectId = state.activeSubjectId ?? fallbackSubjectId;
@@ -220,8 +227,10 @@ export function buildInterruptedSession(
     startedAt: state.sessionStartedAt ?? state.startedAt ?? now,
     endedAt: now,
     plannedMs,
-    actualFocusedMs: focusedMs,
+    actualFocusedMs,
     completed: false,
+    ...(focusScore !== null ? { focusScore } : {}),
+    ...(strictMode.enabled ? { strictMode: true } : {}),
     ...getSessionMetadata(state),
     ...tracking,
   };
@@ -236,6 +245,7 @@ export function advanceTimerIfElapsed(
   now: number,
   fallbackSubjectId: string | null = null,
   isWindowActive = true,
+  strictMode: StrictModeSettings = DEFAULT_STRICT_MODE_SETTINGS,
 ): {
   state: PersistedTimerState;
   switchedPhases: number;
@@ -249,6 +259,7 @@ export function advanceTimerIfElapsed(
   let switchedPhases = 0;
   const completedSessions: Omit<StudySession, "id">[] = [];
   const MAX_CATCHUP_STEPS = 24;
+  const idleThresholdMs = getIdleThresholdMs(strictMode);
 
   while (
     current.status === "running" &&
@@ -260,13 +271,16 @@ export function advanceTimerIfElapsed(
 
     if (current.phase === "focus") {
       const subjectId = current.activeSubjectId ?? fallbackSubjectId;
-      const tracking = getFocusTrackingMetrics(current, endedAt);
-      const actualFocusedMs = Math.max(
-        0,
-        current.accumulatedFocusMs +
-          current.durationMs -
-          tracking.awayMs -
-          tracking.idleMs,
+      const tracking = getFocusTrackingMetrics(
+        current,
+        endedAt,
+        idleThresholdMs,
+      );
+      const elapsedMs = current.accumulatedFocusMs + current.durationMs;
+      const { actualFocusedMs, focusScore } = computeSessionFocusOutcome(
+        elapsedMs,
+        tracking,
+        strictMode.enabled,
       );
       const plannedMs = current.sessionPlannedMs ?? actualFocusedMs;
       if (subjectId) {
@@ -277,6 +291,8 @@ export function advanceTimerIfElapsed(
           plannedMs,
           actualFocusedMs,
           completed: true,
+          ...(focusScore !== null ? { focusScore } : {}),
+          ...(strictMode.enabled ? { strictMode: true } : {}),
           ...getSessionMetadata(current),
           ...tracking,
         });
@@ -313,7 +329,7 @@ export function advanceTimerIfElapsed(
       nextPhase === "focus" ? endedAt : null,
     );
     if (nextPhase === "focus" && !isWindowActive) {
-      current = recordFocusLeave(current, endedAt);
+      current = recordFocusLeave(current, endedAt, idleThresholdMs);
     }
   }
 

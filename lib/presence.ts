@@ -133,6 +133,27 @@ function sanitizePresenceState(value: unknown): GroupPresenceState | null {
   return clean;
 }
 
+function isRateLimitError(error: unknown): boolean {
+  const record =
+    typeof error === "object" && error !== null
+      ? (error as Record<string, unknown>)
+      : null;
+  const status =
+    typeof record?.status === "number" ? record.status : null;
+  if (status === 429) return true;
+  const message =
+    error instanceof Error
+      ? error.message.toLowerCase()
+      : typeof error === "string"
+        ? error.toLowerCase()
+        : "";
+  return (
+    message.includes("429") ||
+    message.includes("rate limit") ||
+    message.includes("too many requests")
+  );
+}
+
 function isUnauthorizedError(error: unknown): boolean {
   const message =
     error instanceof Error
@@ -155,16 +176,17 @@ function formatSubscribeError(
   status: REALTIME_SUBSCRIBE_STATES,
   error?: Error,
 ): string {
+  if (isRateLimitError(error)) {
+    return "Too many live presence requests right now. Wait a moment and reload to try again.";
+  }
   if (isUnauthorizedError(error)) {
-    return "You don't have permission for live presence in this group, or your session expired. Retrying…";
+    return "You don't have permission for live presence in this group, or you were removed.";
   }
   if (status === "TIMED_OUT") {
     return "Live presence connection timed out. Retrying…";
   }
   if (status === "CHANNEL_ERROR") {
-    return error?.message
-      ? `Live presence error: ${error.message}. Retrying…`
-      : "Live presence couldn't connect. Retrying…";
+    return "Live presence couldn't connect. Retrying…";
   }
   return "Live presence disconnected. Retrying…";
 }
@@ -306,10 +328,23 @@ export function connectGroupPresence(
       await client.realtime.setAuth();
     } catch (error: unknown) {
       if (!active) return;
-      const notice = isUnauthorizedError(error)
-        ? "Live presence authorization failed. Retrying…"
-        : "Couldn't authenticate live presence. Retrying…";
-      scheduleRetry(notice);
+      if (isRateLimitError(error)) {
+        clearRetryTimer();
+        callbacks.onConnection(
+          "offline",
+          "Too many live presence requests right now. Wait a moment and reload to try again.",
+        );
+        return;
+      }
+      if (isUnauthorizedError(error)) {
+        clearRetryTimer();
+        callbacks.onConnection(
+          "offline",
+          "You don't have permission for live presence in this group, or you were removed.",
+        );
+        return;
+      }
+      scheduleRetry("Couldn't authenticate live presence. Retrying…");
       return;
     }
 
@@ -371,6 +406,11 @@ export function connectGroupPresence(
       ) {
         const notice = formatSubscribeError(status, error);
         teardownChannel();
+        if (isRateLimitError(error) || isUnauthorizedError(error)) {
+          clearRetryTimer();
+          callbacks.onConnection("offline", notice);
+          return;
+        }
         scheduleRetry(notice);
       }
     });

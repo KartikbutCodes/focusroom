@@ -17,11 +17,15 @@ export function buildShareCardFacts(
   const awayMs = Math.max(0, session.awayMs ?? 0);
   const idleMs = Math.max(0, session.idleMs ?? 0);
   const measuredMs = focusedMs + awayMs + idleMs;
+  const computedScore =
+    typeof session.focusScore === "number" && Number.isFinite(session.focusScore)
+      ? Math.min(100, Math.max(0, Math.round(session.focusScore)))
+      : measuredMs > 0 && session.distractions !== undefined && session.awayMs !== undefined && session.idleMs !== undefined
+        ? Math.round((focusedMs / measuredMs) * 100)
+        : null;
   return {
     focusedMs,
-    focusScore: measuredMs > 0 && session.distractions !== undefined && session.awayMs !== undefined && session.idleMs !== undefined
-      ? Math.round((focusedMs / measuredMs) * 100)
-      : null,
+    focusScore: computedScore,
     streakDays: Math.max(0, Math.floor(Number.isFinite(streakDays) ? streakDays : 0)),
     subjectName: includeSubject && subjectName?.trim() ? subjectName.trim().slice(0, 80) : null,
   };

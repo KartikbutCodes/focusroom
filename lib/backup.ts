@@ -48,8 +48,8 @@ export type BackupParseResult =
 const SUBJECT_KEYS = ["id", "name", "color", "createdAt"];
 const SESSION_KEYS = [
   "id", "subjectId", "startedAt", "endedAt", "plannedMs", "actualFocusedMs",
-  "completed", "distractions", "awayMs", "idleMs", "intention",
-  "intentionResult", "mode",
+  "completed", "distractions", "awayMs", "idleMs", "focusScore", "strictMode",
+  "intention", "intentionResult", "mode",
 ];
 const NOTE_KEYS = ["subjectId", "content", "updatedAt"];
 const SETTINGS_KEYS = [
@@ -116,6 +116,8 @@ function validateSession(value: unknown): value is StudySession {
   for (const key of ["distractions", "awayMs", "idleMs"] as const) {
     if (Object.hasOwn(value, key) && !isFiniteInRange(value[key], 0, 7 * 24 * 60 * 60 * 1_000)) return false;
   }
+  if (Object.hasOwn(value, "focusScore") && !isFiniteInRange(value.focusScore, 0, 100)) return false;
+  if (Object.hasOwn(value, "strictMode") && typeof value.strictMode !== "boolean") return false;
   if (Object.hasOwn(value, "intention") && !isSafeText(value.intention, 2_000)) return false;
   if (Object.hasOwn(value, "intentionResult") && !["yes", "partly", "no"].includes(String(value.intentionResult))) return false;
   if (Object.hasOwn(value, "mode") && value.mode !== "reading") return false;

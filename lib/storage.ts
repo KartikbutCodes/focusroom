@@ -5,6 +5,7 @@ import type {
   JoinedGroupSession,
   PersistedTimerState,
   SoundSettings,
+  StrictModeSettings,
   StudySession,
   StudyThemeId,
   Subject,
@@ -43,17 +44,24 @@ const STORAGE_KEYS = {
   keepScreenAwake: "focusroom:v1:keep-screen-awake",
   studyTheme: "focusroom:v1:study-theme",
   badgeTitle: "focusroom:v1:badge-title",
+  mutedMemberIds: "focusroom:v1:muted-members",
+  strictMode: "focusroom:v1:strict-mode",
   planner: "focusroom:v1:planner",
 } as const;
 
 const DEFAULT_TONE: FocusTone = "gentle";
 const DEFAULT_SOUND_SETTINGS: SoundSettings = { muted: false, volume: 0.15 };
+const DEFAULT_STRICT_MODE: StrictModeSettings = {
+  enabled: false,
+  thresholdMinutes: 5,
+};
 const DEFAULT_DAILY_GOAL_MINUTES = 120;
 const DEFAULT_STUDY_THEME: StudyThemeId = "night-sky";
 const DEFAULT_TIMER_SNAPSHOT: PersistedTimerState = createInitialTimerState();
 const EMPTY_SUBJECTS: Subject[] = [];
 const EMPTY_SESSIONS: StudySession[] = [];
 const EMPTY_NOTES: Record<string, SubjectNote> = {};
+const EMPTY_MUTED_MEMBERS: string[] = [];
 
 type Listener = () => void;
 
@@ -68,6 +76,8 @@ const soundSettingsListeners = new Set<Listener>();
 const activeGroupListeners = new Set<Listener>();
 const shareSubjectListeners = new Set<Listener>();
 const joinedGroupSessionListeners = new Set<Listener>();
+const mutedMembersListeners = new Set<Listener>();
+const strictModeListeners = new Set<Listener>();
 const dailyGoalListeners = new Set<Listener>();
 const wakeLockSettingListeners = new Set<Listener>();
 const studyThemeListeners = new Set<Listener>();
@@ -86,6 +96,8 @@ let soundSettingsCache: SoundSettings | undefined;
 let activeGroupCache: string | null | undefined;
 let shareSubjectCache: boolean | undefined;
 let joinedGroupSessionCache: JoinedGroupSession | null | undefined;
+let mutedMembersCache: string[] | undefined;
+let strictModeCache: StrictModeSettings | undefined;
 let dailyGoalCache: number | undefined;
 let wakeLockSettingCache: boolean | undefined;
 let studyThemeCache: StudyThemeId | undefined;
@@ -165,6 +177,12 @@ function ensureStorageListener(): void {
     } else if (event.key === STORAGE_KEYS.badgeTitle) {
       badgeTitleCache = undefined;
       badgeTitleListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.mutedMemberIds) {
+      mutedMembersCache = undefined;
+      mutedMembersListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.strictMode) {
+      strictModeCache = undefined;
+      strictModeListeners.forEach((listener) => listener());
     } else if (event.key === STORAGE_KEYS.planner) {
       plannerCache = undefined;
       plannerListeners.forEach((listener) => listener());
@@ -273,6 +291,10 @@ function normalizeSession(raw: unknown): StudySession | null {
   if (isFiniteNonNegative(raw.distractions)) clean.distractions = Math.floor(raw.distractions);
   if (isFiniteNonNegative(raw.awayMs)) clean.awayMs = raw.awayMs;
   if (isFiniteNonNegative(raw.idleMs)) clean.idleMs = raw.idleMs;
+  if (isFiniteNonNegative(raw.focusScore) && raw.focusScore <= 100) {
+    clean.focusScore = Math.round(raw.focusScore);
+  }
+  if (typeof raw.strictMode === "boolean") clean.strictMode = raw.strictMode;
   if (typeof raw.intention === "string" && raw.intention.length <= 2_000) {
     clean.intention = raw.intention;
   }
@@ -366,7 +388,6 @@ function normalizeTimerState(raw: unknown): PersistedTimerState {
       typeof raw.sessionIntention === "string"
         ? raw.sessionIntention.slice(0, 2_000)
         : undefined,
-    readingMode: raw.readingMode === true,
   };
 }
 
@@ -999,6 +1020,111 @@ export function detachJoinedGroupSession(): void {
   joinedGroupSessionCache = null;
   removeKey(STORAGE_KEYS.joinedGroupSession);
   joinedGroupSessionListeners.forEach((listener) => listener());
+}
+
+// --- Muted Group Members (local-only) ---
+
+function normalizeMutedMembers(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return EMPTY_MUTED_MEMBERS;
+  const seen = new Set<string>();
+  const clean: string[] = [];
+  for (const item of raw) {
+    const id = normalizeStoredId(item);
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      clean.push(id);
+      if (clean.length >= 500) break;
+    }
+  }
+  return clean;
+}
+
+export function subscribeMutedMembers(listener: Listener): () => void {
+  ensureStorageListener();
+  mutedMembersListeners.add(listener);
+  return () => {
+    mutedMembersListeners.delete(listener);
+  };
+}
+
+export function getMutedMembersSnapshot(): string[] {
+  if (mutedMembersCache === undefined) {
+    mutedMembersCache = normalizeMutedMembers(
+      readJson<unknown>(STORAGE_KEYS.mutedMemberIds),
+    );
+  }
+  return mutedMembersCache;
+}
+
+export function getServerMutedMembersSnapshot(): string[] {
+  return EMPTY_MUTED_MEMBERS;
+}
+
+export function setMemberMuted(userId: string, muted: boolean): void {
+  const cleanId = normalizeStoredId(userId);
+  if (!cleanId) return;
+  const current = getMutedMembersSnapshot();
+  const exists = current.includes(cleanId);
+  if (muted && exists) return;
+  if (!muted && !exists) return;
+  const next = muted
+    ? [...current, cleanId].slice(0, 500)
+    : current.filter((id) => id !== cleanId);
+  mutedMembersCache = next;
+  writeJson(STORAGE_KEYS.mutedMemberIds, next);
+  mutedMembersListeners.forEach((listener) => listener());
+}
+
+export function toggleMutedMember(userId: string): boolean {
+  const cleanId = normalizeStoredId(userId);
+  if (!cleanId) return false;
+  const nextMuted = !getMutedMembersSnapshot().includes(cleanId);
+  setMemberMuted(cleanId, nextMuted);
+  return nextMuted;
+}
+
+// --- Strict Mode Settings ---
+
+function normalizeStrictModeSettings(raw: unknown): StrictModeSettings {
+  if (!isPlainObject(raw)) return DEFAULT_STRICT_MODE;
+  const threshold =
+    raw.thresholdMinutes === 2 ||
+    raw.thresholdMinutes === 5 ||
+    raw.thresholdMinutes === 10
+      ? raw.thresholdMinutes
+      : DEFAULT_STRICT_MODE.thresholdMinutes;
+  return {
+    enabled: raw.enabled === true,
+    thresholdMinutes: threshold,
+  };
+}
+
+export function subscribeStrictMode(listener: Listener): () => void {
+  ensureStorageListener();
+  strictModeListeners.add(listener);
+  return () => {
+    strictModeListeners.delete(listener);
+  };
+}
+
+export function getStrictModeSnapshot(): StrictModeSettings {
+  if (strictModeCache === undefined) {
+    strictModeCache = normalizeStrictModeSettings(
+      readJson<unknown>(STORAGE_KEYS.strictMode),
+    );
+  }
+  return strictModeCache;
+}
+
+export function getServerStrictModeSnapshot(): StrictModeSettings {
+  return DEFAULT_STRICT_MODE;
+}
+
+export function saveStrictModeSettings(settings: StrictModeSettings): void {
+  const clean = normalizeStrictModeSettings(settings);
+  strictModeCache = clean;
+  writeJson(STORAGE_KEYS.strictMode, clean);
+  strictModeListeners.forEach((listener) => listener());
 }
 
 export function getNoteForSubject(subjectId: string): SubjectNote | null {

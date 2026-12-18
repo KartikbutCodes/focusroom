@@ -255,6 +255,34 @@ export async function leaveStudyGroup(groupId: string): Promise<void> {
   if (error) throw error;
 }
 
+export async function removeGroupMember(
+  groupId: string,
+  userId: string,
+): Promise<void> {
+  const client = getSupabaseBrowserClient();
+  if (!client) throw new Error("Supabase is not configured.");
+  const { error } = await client.rpc("remove_member", {
+    gid: groupId,
+    uid: userId,
+  });
+  if (error) throw error;
+}
+
+export async function rotateGroupInviteCode(groupId: string): Promise<string> {
+  const client = getSupabaseBrowserClient();
+  if (!client) throw new Error("Supabase is not configured.");
+  const { data, error } = await client.rpc("rotate_invite_code", {
+    gid: groupId,
+  });
+  if (error) throw error;
+  if (typeof data === "string" && data.trim()) {
+    return data.trim();
+  }
+  const refreshed = await getStudyGroup(groupId);
+  if (refreshed?.invite_code) return refreshed.invite_code;
+  throw new Error("Could not load the new invite code.");
+}
+
 export async function listGroupSessions(
   groupId: string,
   options: { since?: string; completedOnly?: boolean } = {},
@@ -416,14 +444,28 @@ function isNetworkError(error: unknown): boolean {
   );
 }
 
+function isRateLimitError(
+  error: unknown,
+  responseStatus = getHttpStatus(error),
+): boolean {
+  if (responseStatus === 429) return true;
+  const message = getErrorMessageText(error);
+  return (
+    message.includes("rate limit") ||
+    message.includes("too many requests") ||
+    message.includes("429")
+  );
+}
+
 function shouldRetryGroupSessionError(
   error: unknown,
   responseStatus = getHttpStatus(error),
 ): boolean {
+  if (isRateLimitError(error, responseStatus)) return false;
   const status = responseStatus;
   if (status === 0) return true;
   if (status !== null) {
-    return status === 408 || status === 429 || status >= 500;
+    return status === 408 || status >= 500;
   }
   return isNetworkError(error);
 }
