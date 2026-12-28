@@ -214,84 +214,112 @@ export function FocusTimer({
         </label>
       </div>
 
-      <div className="mb-4 flex w-full flex-wrap items-center justify-center gap-3">
-        {isFocus && (
-          <div className="inline-flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-pressed={strictMode.enabled}
-              onClick={() =>
-                onStrictModeChange({
-                  ...strictMode,
-                  enabled: !strictMode.enabled,
-                })
-              }
-              className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 type-caption text-slate-200 transition-colors hover:bg-white/10"
-            >
-              Strict {strictMode.enabled ? "on" : "off"}
-            </button>
-            {strictMode.enabled && (
-              <select
-                aria-label="Strict idle threshold"
-                value={strictMode.thresholdMinutes}
-                onChange={(event) => {
-                  const value = Number(event.currentTarget.value);
-                  const thresholdMinutes: StrictIdleThresholdMinutes =
-                    value === 2 || value === 5 || value === 10 ? value : 5;
+      <div className="mb-5 flex w-full justify-center">
+        <div className="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-xl border border-white/[0.08] bg-black/25 p-1 backdrop-blur-md">
+          {isFocus && (
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                aria-pressed={strictMode.enabled}
+                onClick={() =>
                   onStrictModeChange({
                     ...strictMode,
-                    thresholdMinutes,
-                  });
-                }}
-                className="rounded-full border border-white/10 bg-slate-950/70 px-2.5 py-1.5 type-caption text-slate-200"
+                    enabled: !strictMode.enabled,
+                  })
+                }
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  strictMode.enabled
+                    ? "bg-emerald-300/14 text-emerald-100"
+                    : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100"
+                }`}
               >
-                <option value={2}>2m</option>
-                <option value={5}>5m</option>
-                <option value={10}>10m</option>
-              </select>
-            )}
-          </div>
-        )}
-        <button
-          type="button"
-          aria-label={soundSettings.muted ? "Unmute sounds" : "Mute sounds"}
-          aria-pressed={soundSettings.muted}
-          onClick={() =>
-            onSoundSettingsChange({
-              ...soundSettings,
-              muted: !soundSettings.muted,
-            })
-          }
-          className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 type-caption text-slate-200 transition-colors hover:bg-white/10"
-        >
-          {soundSettings.muted ? "Muted" : "Sound on"}
-        </button>
-        <label className="inline-flex items-center gap-2 type-caption text-slate-300">
-          Volume {Math.round(soundSettings.volume * 100)}%
-          <input
-            aria-label="Sound volume"
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            value={soundSettings.volume}
-            onChange={(event) =>
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${strictMode.enabled ? "bg-emerald-300" : "bg-white/20"}`}
+                />
+                Strict
+              </button>
+              {strictMode.enabled && (
+                <select
+                  aria-label="Strict idle threshold"
+                  value={strictMode.thresholdMinutes}
+                  onChange={(event) => {
+                    const value = Number(event.currentTarget.value);
+                    const thresholdMinutes: StrictIdleThresholdMinutes =
+                      value === 2 || value === 5 || value === 10 ? value : 5;
+                    onStrictModeChange({
+                      ...strictMode,
+                      thresholdMinutes,
+                    });
+                  }}
+                  className="rounded-lg border border-white/10 bg-slate-950/80 px-2 py-1 text-xs text-slate-200 outline-none focus:border-emerald-300/60"
+                >
+                  <option value={2}>2m</option>
+                  <option value={5}>5m</option>
+                  <option value={10}>10m</option>
+                </select>
+              )}
+            </div>
+          )}
+          {isFocus && <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-white/10" />}
+          <button
+            type="button"
+            aria-label={soundSettings.muted ? "Unmute sounds" : "Mute sounds"}
+            aria-pressed={soundSettings.muted}
+            onClick={() =>
               onSoundSettingsChange({
                 ...soundSettings,
-                volume: Number(event.currentTarget.value),
+                muted: !soundSettings.muted,
               })
             }
-            className="w-24 accent-indigo-300"
-          />
-        </label>
-        <button
-          type="button"
-          aria-pressed={keepScreenAwake}
-          onClick={() => onKeepScreenAwakeChange(!keepScreenAwake)}
-          className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 type-caption text-slate-200 transition-colors hover:bg-white/10"
-        >
-          Screen awake {keepScreenAwake ? "on" : "off"}
-        </button>
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              !soundSettings.muted
+                ? "bg-emerald-300/14 text-emerald-100"
+                : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${!soundSettings.muted ? "bg-emerald-300" : "bg-white/20"}`}
+            />
+            {soundSettings.muted ? "Muted" : "Sound"}
+          </button>
+          <label className="inline-flex items-center gap-2 px-2.5 py-1 text-xs text-slate-400">
+            <span className="tabular-nums">{Math.round(soundSettings.volume * 100)}%</span>
+            <input
+              aria-label="Sound volume"
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value={soundSettings.volume}
+              onChange={(event) =>
+                onSoundSettingsChange({
+                  ...soundSettings,
+                  volume: Number(event.currentTarget.value),
+                })
+              }
+              className="w-16 accent-emerald-300"
+            />
+          </label>
+          <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-white/10" />
+          <button
+            type="button"
+            aria-pressed={keepScreenAwake}
+            onClick={() => onKeepScreenAwakeChange(!keepScreenAwake)}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              keepScreenAwake
+                ? "bg-emerald-300/14 text-emerald-100"
+                : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${keepScreenAwake ? "bg-emerald-300" : "bg-white/20"}`}
+            />
+            Awake
+          </button>
+        </div>
       </div>
 
       {/* Circular countdown dial */}
@@ -344,15 +372,15 @@ export function FocusTimer({
       </div>
 
       {/* Controls */}
-      <div className="app-timer-actions mt-4 flex items-center gap-3">
+      <div className="app-timer-actions mt-5 flex items-center gap-2.5">
         <button
           type="button"
           onClick={isRunning ? onPause : onStart}
           disabled={startBlocked}
-          className={`app-primary-button min-w-28 rounded-full px-7 py-2.5 type-body  transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-45 ${
+          className={`app-primary-button min-w-32 rounded-xl px-7 py-2.5 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300/70 disabled:cursor-not-allowed disabled:opacity-45 ${
             isRunning
-              ? "border border-white/20 bg-white/15 text-white hover:bg-white/25"
-              : "bg-white text-slate-950 shadow-lg hover:bg-slate-100"
+              ? "border border-emerald-200/25 bg-emerald-300/15 text-emerald-50 hover:bg-emerald-300/25"
+              : "bg-[#e9f8ef] text-[#06120c] shadow-[0_10px_28px_-10px_rgba(77,242,161,0.45)] hover:bg-white"
           }`}
         >
           {primaryLabel}
@@ -362,14 +390,14 @@ export function FocusTimer({
           type="button"
           onClick={onReset}
           disabled={timer.status === "idle"}
-          className="app-secondary-button rounded-full border border-white/15 bg-white/5 px-5 py-2.5 type-body  text-slate-200 transition-colors hover:bg-white/12 disabled:cursor-not-allowed disabled:opacity-40"
+          className="app-secondary-button rounded-xl border border-white/10 bg-white/[0.03] px-5 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           Reset
         </button>
       </div>
 
       {startBlocked && (
-        <p className="mt-3 text-center type-caption text-amber-200/90">
+        <p className="mt-3 text-center type-caption text-slate-300">
           Create and pick a subject to start.
         </p>
       )}
@@ -377,8 +405,9 @@ export function FocusTimer({
       <button
         type="button"
         onClick={onSwitchPhase}
-        className="mt-2 type-caption text-slate-300/75 underline-offset-4 transition-colors hover:text-white hover:underline"
+        className="mt-3 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 type-caption text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-emerald-100"
       >
+        <span aria-hidden="true">⇄</span>
         Switch to {isFocus ? "Break" : "Focus"}
       </button>
       <NotificationSettings />

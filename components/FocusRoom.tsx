@@ -1273,24 +1273,105 @@ export function FocusRoom() {
         }
       >
         {!zenMode && (
-          <header className="flex w-full flex-wrap items-center gap-x-7 gap-y-3 border-b border-emerald-100/10 pb-4">
-            <Link href="#focus-room" className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300" aria-label="Focusroom home">
-              <BrandLogo className="h-auto w-9 shrink-0" />
-              <span className="type-body   text-white">FocusRoom<span className="text-emerald-300">.</span></span>
+          <header className="flex w-full flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-4">
+            <Link
+              href="#focus-room"
+              className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300"
+              aria-label="Focusroom home"
+            >
+              <BrandLogo className="h-auto w-8 shrink-0" />
+              <span className="text-sm font-medium tracking-tight text-white">
+                FocusRoom<span className="text-emerald-300">.</span>
+              </span>
             </Link>
 
-            <nav aria-label="Primary navigation" className="home-primary-nav order-3 flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 py-1 lg:order-none lg:w-auto lg:flex-1 lg:flex-nowrap lg:gap-x-7 lg:py-0">
-              <a href="#focus-room" aria-current="location" className="relative shrink-0 py-2  type-body  text-emerald-50 after:absolute after:inset-x-0 after:-bottom-[17px] after:h-px after:bg-emerald-300 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300">Focus</a>
-              <Link href="/planner" className="shrink-0 py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Planner</Link>
-              <Link href="/stats" className="shrink-0 py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Stats</Link>
-              <Link href="/groups" className="shrink-0 py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Groups</Link>
+            <nav
+              aria-label="Primary navigation"
+              className="home-primary-nav order-3 flex w-full items-center justify-center sm:w-auto lg:order-none"
+            >
+              <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-white/[0.025] p-1">
+                <a
+                  href="#focus-room"
+                  aria-current="location"
+                  className="rounded-md bg-emerald-300/14 px-3 py-1.5 text-[13px] font-medium text-emerald-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+                >
+                  Focus
+                </a>
+                <Link
+                  href="/planner"
+                  className="rounded-md px-3 py-1.5 text-[13px] font-medium text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+                >
+                  Planner
+                </Link>
+                <Link
+                  href="/stats"
+                  className="rounded-md px-3 py-1.5 text-[13px] font-medium text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+                >
+                  Stats
+                </Link>
+                <Link
+                  href="/groups"
+                  className="rounded-md px-3 py-1.5 text-[13px] font-medium text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+                >
+                  Groups
+                </Link>
+              </div>
             </nav>
 
-            <div className="home-header-utilities ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2 sm:gap-x-4">
-              <button type="button" onClick={() => setNotesOpen((open) => !open)} className={`home-header-utility-link py-2  type-body  transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none ${notesOpen ? "text-emerald-100" : "text-slate-400"}`} aria-label={notesOpen ? "Close notes panel" : "Open notes panel"} aria-pressed={notesOpen}>Notes</button>
-              <button type="button" onClick={handleToggleMusic} className={`home-header-utility-link py-2 type-body transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none ${musicOpen ? "text-emerald-100" : "text-slate-400"}`} aria-expanded={musicOpen} aria-controls="focusroom-music-dock">Music</button>
-              <button type="button" onClick={handleEnterZen} className="home-header-utility-link py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Zen</button>
-              <button type="button" onClick={() => setShortcutsOpen(true)} className="home-header-utility-link py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Shortcuts</button>
+            <div className="home-header-utilities ml-auto flex items-center gap-1.5 sm:gap-2 lg:ml-0">
+              <div className="flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-white/[0.02] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setNotesOpen((open) => !open)}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 ${
+                    notesOpen
+                      ? "bg-emerald-300/14 text-emerald-100"
+                      : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100"
+                  }`}
+                  aria-label={notesOpen ? "Close notes panel" : "Open notes panel"}
+                  aria-pressed={notesOpen}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${notesOpen ? "bg-emerald-300" : "bg-white/20"}`}
+                  />
+                  Notes
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleMusic}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 ${
+                    musicOpen
+                      ? "bg-emerald-300/14 text-emerald-100"
+                      : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100"
+                  }`}
+                  aria-expanded={musicOpen}
+                  aria-controls="focusroom-music-dock"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${musicOpen ? "bg-emerald-300" : "bg-white/20"}`}
+                  />
+                  Music
+                </button>
+                <button
+                  type="button"
+                  onClick={handleEnterZen}
+                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:bg-white/[0.05] hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+                >
+                  Zen
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.02] text-xs font-medium text-slate-400 transition-colors hover:border-white/20 hover:bg-white/[0.06] hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+              >
+                ?
+              </button>
+              <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-white/10 sm:inline-block" />
               <AccountMenu />
             </div>
           </header>

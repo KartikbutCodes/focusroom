@@ -1709,9 +1709,21 @@ body > div textarea {
 /* ── /about Space Orbital Hero Visual ────────────────────────────────────── */
 .orbital-nebula {
   background:
-    radial-gradient(circle at 38% 36%, rgba(77, 242, 161, 0.22), transparent 58%),
-    radial-gradient(circle at 66% 64%, rgba(45, 212, 191, 0.16), transparent 54%);
-  animation: orbital-breathe 7.5s ease-in-out infinite alternate;
+    radial-gradient(circle at 36% 34%, rgba(77, 242, 161, 0.34), transparent 54%),
+    radial-gradient(circle at 68% 66%, rgba(45, 212, 191, 0.28), transparent 50%),
+    radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.16), transparent 68%);
+  animation: orbital-breathe 6s ease-in-out infinite alternate;
+}
+
+.orbital-shooting-star {
+  width: 96px;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(236, 253, 245, 0) 0%, rgba(77, 242, 161, 0.85) 65%, #ecfdf5 100%);
+  box-shadow: 0 0 12px rgba(77, 242, 161, 0.7);
+  opacity: 0;
+  transform: rotate(28deg) translateX(-40px);
+  animation: orbital-shoot 6.5s ease-in-out infinite;
 }
 
 .orbital-star {
@@ -1724,110 +1736,142 @@ body > div textarea {
 
 .orbital-svg-spin-slow {
   transform-origin: 50% 50%;
-  animation: portfolio-spin 42s linear infinite;
+  animation: portfolio-spin 34s linear infinite;
 }
 
 .orbital-svg-spin-reverse {
   transform-origin: 50% 50%;
-  animation: portfolio-spin 28s linear infinite reverse;
+  animation: portfolio-spin 22s linear infinite reverse;
 }
 
 .orbital-ellipse-comet {
-  animation: orbital-comet-dash 9s linear infinite;
+  filter: drop-shadow(0 0 4px rgba(77, 242, 161, 0.85));
+  animation: orbital-comet-dash 6.2s linear infinite;
+}
+
+.orbital-ellipse-comet-alt {
+  filter: drop-shadow(0 0 3px rgba(94, 234, 212, 0.8));
+  animation: orbital-comet-dash-alt 7.8s linear infinite reverse;
 }
 
 .orbital-track-outer {
-  animation: portfolio-spin 22s linear infinite;
+  animation: portfolio-spin 18s linear infinite;
 }
 
 .orbital-track-mid {
-  animation: portfolio-spin 15s linear infinite reverse;
+  animation: portfolio-spin 12s linear infinite reverse;
 }
 
 .orbital-track-inner {
-  animation: portfolio-spin 9.5s linear infinite;
+  animation: portfolio-spin 7.5s linear infinite;
 }
 
 .orbital-planet-emerald {
-  width: 18px;
-  height: 18px;
+  width: 26px;
+  height: 26px;
   border-radius: 9999px;
-  background: radial-gradient(circle at 32% 30%, #d1fae5 0%, #34d399 42%, #064e3b 100%);
+  background:
+    radial-gradient(circle at 30% 26%, #ecfdf5 0%, #6ee7b7 28%, #10b981 62%, #064e3b 100%);
   box-shadow:
-    0 0 18px rgba(52, 211, 153, 0.72),
-    0 0 34px rgba(16, 185, 129, 0.35);
+    0 0 22px rgba(52, 211, 153, 0.9),
+    0 0 46px rgba(16, 185, 129, 0.48),
+    inset -4px -5px 8px rgba(4, 28, 19, 0.72);
 }
 
 .orbital-planet-ring {
   position: absolute;
-  inset: -4px -9px;
+  inset: -5px -12px;
   border-radius: 9999px;
-  border: 1.5px solid rgba(167, 243, 208, 0.65);
-  transform: rotate(-22deg) scaleY(0.38);
-  box-shadow: 0 0 8px rgba(77, 242, 161, 0.45);
+  border: 2px solid rgba(167, 243, 208, 0.82);
+  transform: rotate(-22deg) scaleY(0.36);
+  box-shadow: 0 0 12px rgba(77, 242, 161, 0.65);
+}
+
+.orbital-planet-teal-wrap {
+  position: absolute;
 }
 
 .orbital-moon-teal {
-  background: radial-gradient(circle at 32% 28%, #f0fdfa 0%, #5eead4 45%, #115e59 100%);
+  background: radial-gradient(circle at 30% 28%, #f0fdfa 0%, #5eead4 42%, #0f766e 100%);
   box-shadow:
-    0 0 14px rgba(94, 234, 212, 0.8),
-    0 0 26px rgba(45, 212, 191, 0.35);
+    0 0 18px rgba(94, 234, 212, 0.92),
+    0 0 34px rgba(45, 212, 191, 0.46),
+    inset -2px -3px 5px rgba(4, 47, 46, 0.65);
+}
+
+.orbital-mini-moon-orbit {
+  animation: portfolio-spin 3.8s linear infinite;
 }
 
 .orbital-satellite {
   background: #ecfdf5;
   box-shadow:
-    0 0 12px rgba(77, 242, 161, 0.95),
-    0 0 24px rgba(52, 211, 153, 0.55);
+    0 0 14px rgba(77, 242, 161, 1),
+    0 0 28px rgba(52, 211, 153, 0.72);
 }
 
 .orbital-core-halo {
   background: conic-gradient(
     from 0deg,
-    rgba(77, 242, 161, 0.55),
-    rgba(94, 234, 212, 0.08) 30%,
-    rgba(77, 242, 161, 0.06) 62%,
-    rgba(77, 242, 161, 0.45)
+    rgba(77, 242, 161, 0.85),
+    rgba(94, 234, 212, 0.14) 28%,
+    rgba(77, 242, 161, 0.08) 58%,
+    rgba(77, 242, 161, 0.72)
   );
-  animation: portfolio-spin 16s linear infinite;
+  animation: portfolio-spin 11s linear infinite;
 }
 
 .orbital-core-halo > .portfolio-visual-center {
-  animation: portfolio-spin 16s linear infinite reverse;
+  animation: portfolio-spin 11s linear infinite reverse;
 }
 
 .orbital-hud-a {
-  animation: focus-dot-float 5.2s ease-in-out infinite;
+  animation: focus-dot-float 4.6s ease-in-out infinite;
 }
 
 .orbital-hud-b {
-  animation: focus-dot-float 6s ease-in-out 0.9s infinite reverse;
+  animation: focus-dot-float 5.4s ease-in-out 0.8s infinite reverse;
 }
 
 @keyframes orbital-twinkle {
-  0%, 100% { opacity: 0.22; transform: scale(0.88); }
-  50% { opacity: 1; transform: scale(1.18); }
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.38); }
 }
 
 @keyframes orbital-breathe {
-  0% { opacity: 0.68; transform: scale(0.95); }
-  100% { opacity: 1; transform: scale(1.06); }
+  0% { opacity: 0.72; transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1.08); }
 }
 
 @keyframes orbital-comet-dash {
   from { stroke-dashoffset: 0; }
-  to { stroke-dashoffset: -208; }
+  to { stroke-dashoffset: -216; }
+}
+
+@keyframes orbital-comet-dash-alt {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -200; }
+}
+
+@keyframes orbital-shoot {
+  0%, 72% { opacity: 0; transform: rotate(28deg) translateX(-40px); }
+  78% { opacity: 0.95; }
+  88% { opacity: 0; transform: rotate(28deg) translateX(260px); }
+  100% { opacity: 0; transform: rotate(28deg) translateX(260px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .orbital-nebula,
+  .orbital-shooting-star,
   .orbital-star,
   .orbital-svg-spin-slow,
   .orbital-svg-spin-reverse,
   .orbital-ellipse-comet,
+  .orbital-ellipse-comet-alt,
   .orbital-track-outer,
   .orbital-track-mid,
   .orbital-track-inner,
+  .orbital-mini-moon-orbit,
   .orbital-core-halo,
   .orbital-core-halo > .portfolio-visual-center,
   .orbital-hud-a,
