@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AboutOrbitalVisual } from "@/components/AboutOrbitalVisual";
 import { BrandLogo } from "@/components/BrandLogo";
 import { PortfolioReveal } from "@/components/PortfolioReveal";
 import { PortfolioSocialLink } from "@/components/PortfolioSocialLink";
@@ -70,33 +71,7 @@ export function AboutPortfolio() {
           </PortfolioReveal>
 
           <PortfolioReveal delay="long" className="mx-auto w-full max-w-md">
-            <div
-              aria-hidden="true"
-              className="portfolio-visual relative mx-auto grid aspect-square w-full max-w-[390px] place-items-center"
-            >
-              <div className="portfolio-visual-glow absolute inset-[14%] rounded-full blur-3xl" />
-              <div className="portfolio-visual-ring portfolio-visual-ring-outer absolute inset-[5%] rounded-full border" />
-              <div className="portfolio-visual-ring portfolio-visual-ring-inner absolute inset-[18%] rounded-full border" />
-              <div className="portfolio-visual-center relative grid h-[52%] w-[52%] place-items-center rounded-full border text-center shadow-2xl">
-                <div>
-                  <BrandLogo className="mx-auto h-auto w-20" />
-                  <p className="mt-4 type-caption  type-eyebrow ">
-                    FocusRoom
-                  </p>
-                  <p className="portfolio-muted  mt-1 type-caption">
-                    find your focus
-                  </p>
-                </div>
-              </div>
-              <span className="portfolio-orbit-dot absolute left-[15%] top-[29%] h-2.5 w-2.5 rounded-full" />
-              <span className="portfolio-orbit-dot portfolio-orbit-dot-alt absolute bottom-[19%] right-[21%] h-2 w-2 rounded-full" />
-              <span className="portfolio-orbit-label absolute right-0 top-[22%] rounded-full border px-3 py-1.5 type-caption ">
-                focus
-              </span>
-              <span className="portfolio-orbit-label absolute bottom-[16%] left-[5%] rounded-full border px-3 py-1.5 type-caption ">
-                reset
-              </span>
-            </div>
+            <AboutOrbitalVisual />
           </PortfolioReveal>
         </section>
 
