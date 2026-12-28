@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { BrandLogo } from "@/components/BrandLogo";
+import { GroupMusicSection } from "@/components/GroupMusicSection";
 import { SkyBackground } from "@/components/SkyBackground";
 import { useStudyTheme } from "@/hooks/useStudyTheme";
 import { useAuth } from "@/components/AuthProvider";
@@ -103,6 +104,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
   const [groupsLoaded, setGroupsLoaded] = useState(false);
   const [removedFromGroup, setRemovedFromGroup] = useState(false);
   const [members, setMembers] = useState<GroupMember[]>([]);
+  const [membersForGroupId, setMembersForGroupId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -153,6 +155,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
   }, [user, groupId, activeGroupId]);
 
   useEffect(() => {
+    setMembersForGroupId(null);
     if (!selected || !user) {
       return;
     }
@@ -173,6 +176,7 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
           return;
         }
         setMembers(nextMembers);
+        setMembersForGroupId(selected.id);
       })
       .catch((requestError: unknown) => {
         if (active) setError(groupErrorMessage(requestError));
@@ -735,6 +739,17 @@ export function GroupsDashboard({ groupId }: { groupId?: string }) {
                         </ul>
                       )}
                     </div>
+                    {user &&
+                      membersForGroupId === selected.id &&
+                      members.some((member) => member.user_id === user.id) && (
+                        <GroupMusicSection
+                          key={selected.id}
+                          groupId={selected.id}
+                          currentUserId={user.id}
+                          ownerId={selected.owner_id}
+                          members={members}
+                        />
+                      )}
                   </>
                 )}
               </section>

@@ -19,6 +19,10 @@ import {
   type IntentionResult,
 } from "@/components/FocusCompletionDialog";
 import { FocusTimer } from "@/components/FocusTimer";
+import {
+  MusicDock,
+  type MusicDockHandle,
+} from "@/components/MusicDock";
 import { SessionShareDialog } from "@/components/SessionShareDialog";
 import { useGroupPresence } from "@/components/GroupPresenceProvider";
 import { NotesPanel } from "@/components/NotesPanel";
@@ -294,6 +298,8 @@ export function FocusRoom() {
     StudySession[]
   >([]);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [musicOpen, setMusicOpen] = useState(false);
+  const [musicHint, setMusicHint] = useState<string | null>(null);
   const [zenMode, setZenMode] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -302,6 +308,7 @@ export function FocusRoom() {
   const restoredIntentionsRef = useRef(false);
   const zenExitButtonRef = useRef<HTMLButtonElement>(null);
   const zenReturnFocusRef = useRef<HTMLElement | null>(null);
+  const musicPlayerRef = useRef<MusicDockHandle>(null);
   const [atmosphereEvent, setAtmosphereEvent] =
     useState<AtmosphereEvent | null>(null);
   const wasAwayRef = useRef(false);
@@ -917,6 +924,9 @@ export function FocusRoom() {
     if (timer.phase === "focus" && timer.status === "idle" && !selectedSubjectId) {
       return;
     }
+    if (timer.phase === "focus") {
+      musicPlayerRef.current?.startFromTimer();
+    }
     const currentNow = Date.now();
     setNow(currentNow);
     setLastSavedNotice(null);
@@ -1146,6 +1156,18 @@ export function FocusRoom() {
     else handleEnterZen();
   }
 
+  function handleToggleMusic() {
+    if (musicOpen) {
+      musicPlayerRef.current?.pauseForClose();
+      setMusicOpen(false);
+      setMusicHint(null);
+      return;
+    }
+    musicPlayerRef.current?.openDuringFocus();
+    setMusicOpen(true);
+    setMusicHint(null);
+  }
+
   function handleDailyGoalChange(minutes: number) {
     saveDailyGoalMinutes(minutes);
   }
@@ -1266,6 +1288,7 @@ export function FocusRoom() {
 
             <div className="home-header-utilities ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2 sm:gap-x-4">
               <button type="button" onClick={() => setNotesOpen((open) => !open)} className={`home-header-utility-link py-2  type-body  transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none ${notesOpen ? "text-emerald-100" : "text-slate-400"}`} aria-label={notesOpen ? "Close notes panel" : "Open notes panel"} aria-pressed={notesOpen}>Notes</button>
+              <button type="button" onClick={handleToggleMusic} className={`home-header-utility-link py-2 type-body transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none ${musicOpen ? "text-emerald-100" : "text-slate-400"}`} aria-expanded={musicOpen} aria-controls="focusroom-music-dock">Music</button>
               <button type="button" onClick={handleEnterZen} className="home-header-utility-link py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Zen</button>
               <button type="button" onClick={() => setShortcutsOpen(true)} className="home-header-utility-link py-2  type-body  text-slate-400 transition-colors duration-200 hover:text-emerald-100 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none">Shortcuts</button>
               <AccountMenu />
@@ -1305,6 +1328,15 @@ export function FocusRoom() {
               onReset={handleReset}
               onSwitchPhase={handleSwitchPhase}
             />
+
+            {musicHint && (
+              <p
+                role="status"
+                className="max-w-md rounded-xl border border-amber-200/15 bg-slate-950/75 px-4 py-2 text-center type-caption text-amber-100"
+              >
+                {musicHint}
+              </p>
+            )}
 
             {!zenMode && (
               <div className="home-session-setup mt-1 flex w-full max-w-md flex-col gap-4 border-t border-white/10 pt-4">
@@ -1353,6 +1385,15 @@ export function FocusRoom() {
 
             {zenMode && (
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleMusic}
+                  aria-expanded={musicOpen}
+                  aria-controls="focusroom-music-dock"
+                  className="rounded-full border border-white/15 bg-slate-950/60 px-3 py-1.5 type-caption text-slate-200 focus-visible:ring-2 focus-visible:ring-emerald-300"
+                >
+                  Music
+                </button>
                 <button
                   type="button"
                   onClick={handleToggleFullscreen}
@@ -1464,6 +1505,15 @@ export function FocusRoom() {
           )}
         </div>
       </main>
+      <MusicDock
+        ref={musicPlayerRef}
+        isOpen={musicOpen}
+        isFocusRunning={timer.status === "running" && timer.phase === "focus"}
+        soundSettings={soundSettings}
+        theme={studyTheme.theme}
+        onHintChange={setMusicHint}
+        onClose={() => setMusicOpen(false)}
+      />
       {shortcutsOpen && (
         <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />
       )}

@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "check:music-links": "node scripts/check-music-links.mjs",
+    "check:music-queue": "node scripts/check-music-queue-order.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

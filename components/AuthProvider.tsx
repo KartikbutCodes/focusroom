@@ -13,6 +13,7 @@ import {
   getSupabaseBrowserClient,
   hasSupabaseConfig,
 } from "@/lib/supabase";
+import { eraseAllLocalData } from "@/lib/storage";
 
 export interface AuthUser {
   id: string;
@@ -38,6 +39,7 @@ interface AuthContextValue {
     password: string,
   ) => Promise<{ message: string | null; error: string | null }>;
   signOut: () => Promise<string | null>;
+  signOutAndEraseLocalData: () => Promise<string | null>;
   saveNickname: (nickname: string) => Promise<string | null>;
 }
 
@@ -359,6 +361,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const signOutAndEraseLocalData = useCallback(async (): Promise<string | null> => {
+    const client = getSupabaseBrowserClient();
+    if (client) {
+      try {
+        await client.realtime.removeAllChannels();
+      } catch {
+        // Continue erasing local data even if realtime cleanup throws.
+      }
+      try {
+        await client.auth.signOut({ scope: "local" });
+      } catch {
+        // Continue erasing local storage even if signOut throws.
+      }
+    }
+    eraseAllLocalData();
+    setUser(null);
+    return null;
+  }, []);
+
   const saveNickname = useCallback(
     async (nickname: string): Promise<string | null> => {
       const client = getSupabaseBrowserClient();
@@ -390,6 +411,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       continueAsGuest,
       saveAccount,
       signOut,
+      signOutAndEraseLocalData,
       saveNickname,
     }),
     [
@@ -401,6 +423,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       continueAsGuest,
       saveAccount,
       signOut,
+      signOutAndEraseLocalData,
       saveNickname,
     ],
   );

@@ -11,6 +11,16 @@ export interface SoundSettings {
   volume: number;
 }
 
+export type MusicSource =
+  | { type: "video"; videoId: string }
+  | { type: "playlist"; playlistId: string };
+
+export interface MusicSettings {
+  source: MusicSource | null;
+  volume: number;
+  followTimer: boolean;
+}
+
 export type StudyThemeId = "night-sky" | "rainy-window" | "pixel-room";
 
 export type StrictIdleThresholdMinutes = 2 | 5 | 10;

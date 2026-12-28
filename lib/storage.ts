@@ -16,6 +16,8 @@ import type {
   PlannerWarning,
   PlannerTopic,
   StudyPlan,
+  MusicSettings,
+  MusicSource,
 } from "./types";
 import type { BadgeId } from "./progress";
 import type { BackupData } from "./backup";
@@ -47,10 +49,16 @@ const STORAGE_KEYS = {
   mutedMemberIds: "focusroom:v1:muted-members",
   strictMode: "focusroom:v1:strict-mode",
   planner: "focusroom:v1:planner",
+  music: "focusroom:v1:music",
 } as const;
 
 const DEFAULT_TONE: FocusTone = "gentle";
 const DEFAULT_SOUND_SETTINGS: SoundSettings = { muted: false, volume: 0.15 };
+const DEFAULT_MUSIC_SETTINGS: MusicSettings = {
+  source: null,
+  volume: 0.3,
+  followTimer: true,
+};
 const DEFAULT_STRICT_MODE: StrictModeSettings = {
   enabled: false,
   thresholdMinutes: 5,
@@ -83,6 +91,7 @@ const wakeLockSettingListeners = new Set<Listener>();
 const studyThemeListeners = new Set<Listener>();
 const badgeTitleListeners = new Set<Listener>();
 const plannerListeners = new Set<Listener>();
+const musicListeners = new Set<Listener>();
 
 let timerCache: PersistedTimerState | undefined;
 let examCache: ExamGoal | null | undefined;
@@ -103,6 +112,7 @@ let wakeLockSettingCache: boolean | undefined;
 let studyThemeCache: StudyThemeId | undefined;
 let badgeTitleCache: BadgeId | null | undefined;
 let plannerCache: PlannerWorkspace | null | undefined;
+let musicCache: MusicSettings | undefined;
 let storageEventBound = false;
 
 function isBrowser(): boolean {
@@ -186,6 +196,9 @@ function ensureStorageListener(): void {
     } else if (event.key === STORAGE_KEYS.planner) {
       plannerCache = undefined;
       plannerListeners.forEach((listener) => listener());
+    } else if (event.key === STORAGE_KEYS.music) {
+      musicCache = undefined;
+      musicListeners.forEach((listener) => listener());
     }
   });
 }
@@ -822,6 +835,67 @@ export function saveSoundSettings(settings: SoundSettings): void {
   soundSettingsListeners.forEach((listener) => listener());
 }
 
+function normalizeMusicSource(value: unknown): MusicSource | null {
+  if (!value || typeof value !== "object") return null;
+  const source = value as Record<string, unknown>;
+  if (
+    source.type === "video" &&
+    typeof source.videoId === "string" &&
+    /^[A-Za-z0-9_-]{11}$/.test(source.videoId)
+  ) {
+    return { type: "video", videoId: source.videoId };
+  }
+  if (
+    source.type === "playlist" &&
+    typeof source.playlistId === "string" &&
+    /^[A-Za-z0-9_-]{1,128}$/.test(source.playlistId)
+  ) {
+    return { type: "playlist", playlistId: source.playlistId };
+  }
+  return null;
+}
+
+function normalizeMusicSettings(value: unknown): MusicSettings {
+  const settings =
+    value && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : {};
+  return {
+    source: normalizeMusicSource(settings.source),
+    volume:
+      typeof settings.volume === "number" && Number.isFinite(settings.volume)
+        ? Math.min(1, Math.max(0, settings.volume))
+        : DEFAULT_MUSIC_SETTINGS.volume,
+    followTimer:
+      typeof settings.followTimer === "boolean"
+        ? settings.followTimer
+        : DEFAULT_MUSIC_SETTINGS.followTimer,
+  };
+}
+
+export function subscribeMusic(listener: Listener): () => void {
+  ensureStorageListener();
+  musicListeners.add(listener);
+  return () => musicListeners.delete(listener);
+}
+
+export function getMusicSettingsSnapshot(): MusicSettings {
+  if (musicCache === undefined) {
+    musicCache = normalizeMusicSettings(readJson<unknown>(STORAGE_KEYS.music));
+  }
+  return musicCache;
+}
+
+export function getServerMusicSettingsSnapshot(): MusicSettings {
+  return DEFAULT_MUSIC_SETTINGS;
+}
+
+export function saveMusicSettings(settings: MusicSettings): void {
+  musicCache = normalizeMusicSettings(settings);
+  writeJson(STORAGE_KEYS.music, musicCache);
+  musicListeners.forEach((listener) => listener());
+}
+
 function isStudyTheme(value: unknown): value is StudyThemeId {
   return (
     value === "night-sky" ||
@@ -1397,4 +1471,115 @@ export function savePlannerWorkspace(workspace: PlannerWorkspace): boolean {
   plannerCache = normalized;
   plannerListeners.forEach((listener) => listener());
   return true;
+}
+
+/**
+ * Erases all Focusroom data and Supabase auth storage on this device
+ * (for shared computers) and resets all in-memory caches and subscribers.
+ */
+export function eraseAllLocalData(): void {
+  if (isBrowser()) {
+    try {
+      for (const key of Object.values(STORAGE_KEYS)) {
+        window.localStorage.removeItem(key);
+      }
+      const localKeys: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const key = window.localStorage.key(i);
+        if (
+          key &&
+          (key.startsWith("focusroom:") ||
+            key.startsWith("sb-") ||
+            key.includes("supabase.auth"))
+        ) {
+          localKeys.push(key);
+        }
+      }
+      for (const key of localKeys) {
+        window.localStorage.removeItem(key);
+      }
+    } catch {
+      // Ignore storage access errors.
+    }
+
+    try {
+      if (typeof window.sessionStorage !== "undefined") {
+        const sessionKeys: string[] = [];
+        for (let i = 0; i < window.sessionStorage.length; i += 1) {
+          const key = window.sessionStorage.key(i);
+          if (
+            key &&
+            (key.startsWith("focusroom:") ||
+              key.startsWith("sb-") ||
+              key.includes("supabase.auth"))
+          ) {
+            sessionKeys.push(key);
+          }
+        }
+        for (const key of sessionKeys) {
+          window.sessionStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // Ignore sessionStorage access errors.
+    }
+
+    try {
+      if (typeof document !== "undefined" && document.cookie) {
+        for (const cookie of document.cookie.split(";")) {
+          const name = cookie.split("=")[0]?.trim();
+          if (name && (name.startsWith("sb-") || name.includes("supabase"))) {
+            document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
+          }
+        }
+      }
+    } catch {
+      // Ignore cookie access errors.
+    }
+  }
+
+  timerCache = DEFAULT_TIMER_SNAPSHOT;
+  examCache = null;
+  subjectsCache = EMPTY_SUBJECTS;
+  selectedSubjectCache = null;
+  sessionsCache = EMPTY_SESSIONS;
+  notesCache = EMPTY_NOTES;
+  toneCache = DEFAULT_TONE;
+  soundSettingsCache = DEFAULT_SOUND_SETTINGS;
+  activeGroupCache = null;
+  shareSubjectCache = false;
+  joinedGroupSessionCache = null;
+  mutedMembersCache = EMPTY_MUTED_MEMBERS;
+  strictModeCache = DEFAULT_STRICT_MODE;
+  dailyGoalCache = DEFAULT_DAILY_GOAL_MINUTES;
+  wakeLockSettingCache = true;
+  studyThemeCache = DEFAULT_STUDY_THEME;
+  badgeTitleCache = null;
+  plannerCache = null;
+  musicCache = DEFAULT_MUSIC_SETTINGS;
+
+  const allListenerSets = [
+    timerListeners,
+    examListeners,
+    subjectsListeners,
+    selectedSubjectListeners,
+    sessionsListeners,
+    notesListeners,
+    toneListeners,
+    soundSettingsListeners,
+    activeGroupListeners,
+    shareSubjectListeners,
+    joinedGroupSessionListeners,
+    mutedMembersListeners,
+    strictModeListeners,
+    dailyGoalListeners,
+    wakeLockSettingListeners,
+    studyThemeListeners,
+    badgeTitleListeners,
+    plannerListeners,
+    musicListeners,
+  ];
+  for (const listeners of allListenerSets) {
+    listeners.forEach((listener) => listener());
+  }
 }

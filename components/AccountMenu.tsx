@@ -21,6 +21,7 @@ export function AccountMenu() {
     continueAsGuest,
     saveAccount,
     signOut,
+    signOutAndEraseLocalData,
     saveNickname,
   } = useAuth();
   const selectedBadgeTitle = useSyncExternalStore(subscribeBadgeTitle, getBadgeTitleSnapshot, getServerBadgeTitleSnapshot);
@@ -245,6 +246,31 @@ export function AccountMenu() {
             className="w-full rounded-lg border border-white/12 px-3 py-2 type-body text-slate-200"
           >
             Log out
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              if (
+                !window.confirm(
+                  "Sign out and erase all Focusroom data and account session from this device? This cannot be undone.",
+                )
+              ) {
+                return;
+              }
+              setBusy(true);
+              setMessageIsSuccess(false);
+              const error = await signOutAndEraseLocalData();
+              setEmail("");
+              setPassword("");
+              setNickname("");
+              setSavingAccount(false);
+              setMessage(error);
+              setBusy(false);
+            }}
+            className="w-full rounded-lg border border-rose-200/20 px-3 py-2 type-caption text-rose-200 hover:bg-rose-300/10 disabled:opacity-50"
+          >
+            Sign out and erase local data on this device
           </button>
         </div>
       ) : (
