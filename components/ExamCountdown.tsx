@@ -62,9 +62,15 @@ export function ExamCountdown({
                 </span>
               </div>
 
-              {countdown.isReached ? (
-                <p className="mt-1 type-caption text-amber-200">
-                  Exam day has arrived — good luck!
+              {countdown.isPast ? (
+                <p className="mt-1 type-caption text-slate-300">
+                  {countdown.daysSince === 1
+                    ? "Exam passed yesterday"
+                    : `Exam passed ${countdown.daysSince} days ago`}
+                </p>
+              ) : countdown.isReached ? (
+                <p className="mt-1 type-caption text-emerald-200">
+                  Exam day is today — good luck!
                 </p>
               ) : (
                 <p className="mt-1  type-caption text-slate-300 tabular-nums">
@@ -99,13 +105,24 @@ export function ExamCountdown({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={openEditor}
-            className="min-h-10 shrink-0 px-2 type-caption  text-emerald-100 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
-          >
-            {countdown.hasGoal ? "Edit" : "Set exam"}
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {countdown.isPast && goal && (
+              <button
+                type="button"
+                onClick={handleClear}
+                className="min-h-10 shrink-0 px-2 type-caption text-slate-300 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
+              >
+                Clear
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openEditor}
+              className="min-h-10 shrink-0 px-2 type-caption  text-emerald-100 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
+            >
+              {countdown.hasGoal ? "Edit" : "Set exam"}
+            </button>
+          </div>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">

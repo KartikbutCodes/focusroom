@@ -58,6 +58,8 @@ const SKY_STOPS: SkyStop[] = [
 export interface ExamCountdownSnapshot {
   hasGoal: boolean;
   isReached: boolean;
+  isPast: boolean;
+  daysSince: number;
   daysLeft: number;
   hoursLeft: number;
   minutesLeft: number;
@@ -126,6 +128,8 @@ export function computeExamCountdown(
     return {
       hasGoal: false,
       isReached: false,
+      isPast: false,
+      daysSince: 0,
       daysLeft: 0,
       hoursLeft: 0,
       minutesLeft: 0,
@@ -138,6 +142,8 @@ export function computeExamCountdown(
     return {
       hasGoal: false,
       isReached: false,
+      isPast: false,
+      daysSince: 0,
       daysLeft: 0,
       hoursLeft: 0,
       minutesLeft: 0,
@@ -145,11 +151,31 @@ export function computeExamCountdown(
     };
   }
 
+  const hourMs = 3_600_000;
+  const dayMs = 86_400_000;
   const diffMs = targetMs - now;
   if (diffMs <= 0) {
+    const nowDate = new Date(now);
+    const targetDate = new Date(targetMs);
+    const nowDayStart = new Date(
+      nowDate.getFullYear(),
+      nowDate.getMonth(),
+      nowDate.getDate(),
+    ).getTime();
+    const targetDayStart = new Date(
+      targetDate.getFullYear(),
+      targetDate.getMonth(),
+      targetDate.getDate(),
+    ).getTime();
+    const daysSince = Math.max(
+      0,
+      Math.round((nowDayStart - targetDayStart) / dayMs),
+    );
     return {
       hasGoal: true,
       isReached: true,
+      isPast: daysSince >= 1,
+      daysSince,
       daysLeft: 0,
       hoursLeft: 0,
       minutesLeft: 0,
@@ -157,8 +183,6 @@ export function computeExamCountdown(
     };
   }
 
-  const hourMs = 3_600_000;
-  const dayMs = 86_400_000;
   const daysLeft = Math.floor(diffMs / dayMs);
   const hoursLeft = Math.floor((diffMs % dayMs) / hourMs);
   const minutesLeft = Math.floor((diffMs % hourMs) / 60_000);
@@ -168,6 +192,8 @@ export function computeExamCountdown(
   return {
     hasGoal: true,
     isReached: false,
+    isPast: false,
+    daysSince: 0,
     daysLeft,
     hoursLeft,
     minutesLeft,

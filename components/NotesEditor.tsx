@@ -214,7 +214,7 @@ export function NotesEditor({ subjectId, subjectName, subjectColor }: Props) {
       {storageError && (
         <div
           role="alert"
-          className="rounded-lg border border-red-500/40 bg-red-900/30 px-3 py-2 type-caption text-red-300"
+          className="rounded-lg border border-rose-200/20 bg-rose-300/10 px-3 py-2 type-caption text-rose-200"
         >
           ⚠ {storageError}
         </div>
@@ -223,7 +223,7 @@ export function NotesEditor({ subjectId, subjectName, subjectColor }: Props) {
       {/* Editor / Preview area */}
       {mode === "edit" ? (
         <textarea
-          className="flex-1 resize-none rounded-xl border border-white/10 bg-slate-900/60 p-3  type-body  text-slate-100 placeholder-slate-500 outline-none focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/40"
+          className="min-h-[140px] flex-1 resize-none rounded-xl border border-white/10 bg-slate-900/60 p-3  type-body  text-slate-100 placeholder-slate-500 outline-none focus:border-emerald-300/60 focus:ring-1 focus:ring-emerald-300/40"
           placeholder={`Notes for ${subjectName}…\n\nSupports **bold**, *italic*, # headings, lists, \`code\`, and [links](https://...)`}
           value={draft}
           onChange={handleChange}

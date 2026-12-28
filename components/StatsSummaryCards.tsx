@@ -64,7 +64,7 @@ export function StatsSummaryCards({
         <p className="type-caption   text-slate-300/80 type-eyebrow">
           Streak
         </p>
-        <p className="mt-2  type-heading  text-amber-200 tabular-nums">
+        <p className="mt-2  type-heading  text-emerald-100 tabular-nums">
           {streakLabel}
         </p>
         <p className="mt-1 type-caption text-slate-300/75">{streakHint}</p>

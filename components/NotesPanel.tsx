@@ -49,7 +49,7 @@ export function NotesPanel({
         ].join(" ")}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-slate-400">
+          <h2 className="text-slate-200">
             Notes
           </h2>
           <button

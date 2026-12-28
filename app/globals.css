@@ -8,7 +8,7 @@
   --text-secondary: #cbd5ce;
   --text-muted: #9eaca4;
   --text-accent: #4df2a1;
-  --text-warm: #fcd34d;
+  --text-warm: #ebd5a7;
   --text-cool: #72d6c6;
   --foreground: var(--text-primary);
   --text: var(--text-primary);
@@ -1992,7 +1992,7 @@ body > div textarea {
   --text-secondary: #cbd5ce;
   --text-muted: #aab8af;
   --text-accent: #4df2a1;
-  --text-warm: #fcd34d;
+  --text-warm: #ebd5a7;
   --text-cool: #72d6c6;
   --text: var(--text-primary);
   --accent: var(--text-accent);
